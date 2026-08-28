@@ -65,14 +65,13 @@ def fetch_api(endpoint):
         return None
 
 # ==========================================
-# 4. TRANSFORMADORES (O 'T' do ETL)
+# 4. TRANSFORMADORES
 # ==========================================
 def transformar_dados():
     print("Extraindo e cruzando dados...")
     
+    # --- A. Dados Base ---
     dados_cla = fetch_api('')
-    
-    # Trava de segurança para impedir o erro do Pandas (AttributeError)
     if dados_cla is None:
         raise Exception("Não foi possível obter os dados base do clã. Interrompendo pipeline.")
         
@@ -80,6 +79,7 @@ def transformar_dados():
     df_base = df_base[['name', 'tag', 'role', 'expLevel', 'trophies', 'donations', 'donationsReceived']]
     df_base['TAXA_DOAÇÃO'] = round(df_base['donations'] / df_base['donationsReceived'].replace(0, 1), 2)
     
+    # --- B. Dados da Guerra Atual ---
     dados_guerra = fetch_api('/currentwar')
     lista_guerra = []
     
@@ -96,9 +96,45 @@ def transformar_dados():
                 'guerra_estrelas': estrelas,
                 'guerra_destruicao_total': destruicao
             })
-            
     df_guerra = pd.DataFrame(lista_guerra)
     
+    # --- C. Dados da Liga de Guerras (CWL) ---
+    dados_liga_grupo = fetch_api('/clanwarleagues/leaguesgroup')
+    lista_liga = []
+    
+    if dados_liga_grupo and dados_liga_grupo.get('state') != 'notInWar':
+        # Mapeia todas as tags válidas da temporada
+        tags_validas = [tag for rodada in dados_liga_grupo.get('rounds', []) for tag in rodada.get('warTags', []) if tag != '#0']
+        tag_original_cla = CLAN_TAG.replace('%23', '#')
+        
+        for war_tag in tags_validas:
+            war_tag_formatada = war_tag.replace('#', '%23')
+            url_cwl = f'https://api.clashofclans.com/v1/clanwarleagues/wars/{war_tag_formatada}'
+            res_cwl = requests.get(url_cwl, headers=HEADERS)
+            
+            if res_cwl.status_code == 200:
+                dados_cwl = res_cwl.json()
+                
+                # Verifica se é a guerra do seu clã e se os ataques estão liberados (inWar)
+                if dados_cwl.get('state') == 'inWar' and (dados_cwl.get('clan', {}).get('tag') == tag_original_cla or dados_cwl.get('opponent', {}).get('tag') == tag_original_cla):
+                    nosso_cla = dados_cwl['clan'] if dados_cwl['clan']['tag'] == tag_original_cla else dados_cwl['opponent']
+                    
+                    for membro in nosso_cla.get('members', []):
+                        ataques = membro.get('attacks', [])
+                        qtd_ataques = len(ataques)
+                        estrelas = sum(atk.get('stars', 0) for atk in ataques)
+                        destruicao = sum(atk.get('destructionPercentage', 0) for atk in ataques)
+                        
+                        lista_liga.append({
+                            'tag': membro.get('tag'), 
+                            'liga_ataques': qtd_ataques, 
+                            'liga_estrelas': estrelas,
+                            'liga_destruicao_total': destruicao
+                        })
+                    break # Encontrou a guerra de hoje, interrompe a varredura
+    df_liga = pd.DataFrame(lista_liga)
+
+    # --- D. Dados da Capital ---
     dados_capital = fetch_api('/capitalraidseasons?limit=1')
     lista_capital = []
     
@@ -109,11 +145,12 @@ def transformar_dados():
                 'capital_ataques': membro.get('attacks', 0),
                 'capital_ouro': membro.get('capitalResourcesLooted', 0) 
             })
-            
     df_capital = pd.DataFrame(lista_capital)
     
+    # --- E. Cruzamento de Dados (Garantindo a Ordem) ---
     df_final = df_base.copy()
     
+    # 1. Acopla Guerra
     if not df_guerra.empty:
         df_final = pd.merge(df_final, df_guerra, on='tag', how='left')
     else:
@@ -121,6 +158,15 @@ def transformar_dados():
         df_final['guerra_estrelas'] = 0
         df_final['guerra_destruicao_total'] = 0
         
+    # 2. Acopla Liga (Ficará após a Guerra)
+    if not df_liga.empty:
+        df_final = pd.merge(df_final, df_liga, on='tag', how='left')
+    else:
+        df_final['liga_ataques'] = 0
+        df_final['liga_estrelas'] = 0
+        df_final['liga_destruicao_total'] = 0
+        
+    # 3. Acopla Capital (Ficará após a Liga)
     if not df_capital.empty:
         df_final = pd.merge(df_final, df_capital, on='tag', how='left')
     else:
@@ -129,6 +175,7 @@ def transformar_dados():
         
     df_final.fillna(0, inplace=True)
     
+    # --- F. Padronização ---
     df_final = df_final.rename(columns={
         'name': 'NOME',
         'tag': 'TAG',
@@ -140,6 +187,9 @@ def transformar_dados():
         'guerra_ataques': 'ATAQUES_GUERRA',
         'guerra_estrelas': 'ESTRELAS_GUERRA',
         'guerra_destruicao_total': 'DESTRUIÇÃO_GUERRA',
+        'liga_ataques': 'ATAQUES_LIGA',
+        'liga_estrelas': 'ESTRELAS_LIGA',
+        'liga_destruicao_total': 'DESTRUIÇÃO_LIGA',
         'capital_ataques': 'ATAQUES_CAPITAL',          
         'capital_ouro': 'OURO_CAPITAL'                
     })
@@ -148,10 +198,7 @@ def transformar_dados():
     mapa_cargos = {'leader': 'LÍDER', 'coLeader': 'COLÍDER', 'admin': 'ANCIÃO', 'member': 'MEMBRO'}
     df_final['CARGO'] = df_final['CARGO'].map(mapa_cargos).fillna(df_final['CARGO'])
     
-    # Configura o fuso horário para UTC-3 (Brasília)
     fuso_br = timezone(timedelta(hours=-3))
-    
-    # Aplica o fuso no momento da captura
     df_final['DATA_COLETA'] = datetime.now(fuso_br).strftime('%Y-%m-%d %H:%M:%S')
 
     return df_final

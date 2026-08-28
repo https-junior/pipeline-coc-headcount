@@ -2,7 +2,7 @@ import os
 import requests
 import pandas as pd
 import gspread
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
 # ==========================================
 # 1. VARIÁVEIS DE CONFIGURAÇÃO
@@ -147,7 +147,12 @@ def transformar_dados():
     df_final['TAG'] = df_final['TAG'].str.upper()
     mapa_cargos = {'leader': 'LÍDER', 'coLeader': 'COLÍDER', 'admin': 'ANCIÃO', 'member': 'MEMBRO'}
     df_final['CARGO'] = df_final['CARGO'].map(mapa_cargos).fillna(df_final['CARGO'])
-    df_final['DATA_COLETA'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    
+    # Configura o fuso horário para UTC-3 (Brasília)
+    fuso_br = timezone(timedelta(hours=-3))
+    
+    # Aplica o fuso no momento da captura
+    df_final['DATA_COLETA'] = datetime.now(fuso_br).strftime('%Y-%m-%d %H:%M:%S')
 
     return df_final
 

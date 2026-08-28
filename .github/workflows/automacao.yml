@@ -33,6 +33,7 @@ jobs:
 
     - name: Executar o pipeline (main.py)
       env:
-        SUPERCELL_TOKEN: ${{ secrets.SUPERCELL_TOKEN }}
+        SUPERCELL_EMAIL: ${{ secrets.SUPERCELL_EMAIL }}
+        SUPERCELL_PASSWORD: ${{ secrets.SUPERCELL_PASSWORD }}
       run: |
         python main.py

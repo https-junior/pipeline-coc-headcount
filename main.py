@@ -78,6 +78,7 @@ def transformar_dados():
         
     df_base = pd.DataFrame(dados_cla.get('memberList', []))
     df_base = df_base[['name', 'tag', 'role', 'expLevel', 'trophies', 'donations', 'donationsReceived']]
+    df_base['TAXA_DOAÇÃO'] = round(df_base['donations'] / df_base['donationsReceived'].replace(0, 1), 2)
     
     dados_guerra = fetch_api('/currentwar')
     lista_guerra = []
@@ -146,7 +147,6 @@ def transformar_dados():
     df_final['TAG'] = df_final['TAG'].str.upper()
     mapa_cargos = {'leader': 'LÍDER', 'coLeader': 'COLÍDER', 'admin': 'ANCIÃO', 'member': 'MEMBRO'}
     df_final['CARGO'] = df_final['CARGO'].map(mapa_cargos).fillna(df_final['CARGO'])
-    df_final['TAXA_DOAÇÃO'] = round(df_final['DOAÇÕES'] / df_final['DOAÇÕES_RECEBIDAS'].replace(0, 1), 2)
     df_final['DATA_COLETA'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
     return df_final

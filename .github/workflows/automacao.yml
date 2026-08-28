@@ -1,0 +1,38 @@
+name: Pipeline Diario CoC
+
+# Configura o "despertador"
+on:
+  schedule:
+    # Roda todos os dias às 03:00 da manhã (Horário de Brasília) / 06:00 UTC
+    - cron: '0 6 * * *'
+  # Permite que você rode manualmente clicando num botão no GitHub
+  workflow_dispatch: 
+
+jobs:
+  rodar-etl:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Baixar o código do repositório
+      uses: actions/checkout@v3
+
+    - name: Configurar o Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.12' 
+
+    - name: Instalar bibliotecas (Pandas, Requests, Gspread)
+      run: |
+        pip install requests pandas gspread
+
+    - name: Criar arquivo JSON do Google temporariamente
+      env:
+        GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+      run: |
+        echo "$GCP_CREDENTIALS" > credenciais.json
+
+    - name: Executar o pipeline (main.py)
+      env:
+        SUPERCELL_TOKEN: ${{ secrets.SUPERCELL_TOKEN }}
+      run: |
+        python main.py

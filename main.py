@@ -1,34 +1,61 @@
+import os
 import requests
 import pandas as pd
 import gspread
-import os
 from datetime import datetime
 
 # ==========================================
-# 1. VARIÁVEIS DE CONFIGURAÇÃO (Preencha aqui)
+# 1. VARIÁVEIS DE CONFIGURAÇÃO
 # ==========================================
-# Coloque o nome EXATO do arquivo JSON que está na mesma pasta
 GCP_JSON_PATH = 'credenciais.json' 
-
-# O nome EXATO da sua planilha do Google Sheets (como aparece lá no Drive)
 PLANILHA_NOME = 'Planilha CoC HeadCount'
-
-# O Token gerado no portal da Supercell
-SUPERCELL_TOKEN = os.environ.get('SUPERCELL_TOKEN', 'COLE_SEU_TOKEN_AQUI_PARA_TESTE_LOCAL')
-
-# A Tag do seu Clã. IMPORTANTE: O símbolo '#' deve ser substituído por '%23'
-# Exemplo: Se sua tag for #ABC123, coloque '%23ABC123'
 CLAN_TAG = '%232C8UROGOL' 
 
+# Resgatando credenciais do cofre do GitHub
+SC_EMAIL = os.environ.get('SUPERCELL_EMAIL')
+SC_SENHA = os.environ.get('SUPERCELL_PASSWORD')
 
-HEADERS = {'Authorization': f'Bearer {SUPERCELL_TOKEN}'}
+HEADERS = {}
 
 # ==========================================
-# 2. FUNÇÃO GENÉRICA DE EXTRAÇÃO
+# 2. AUTENTICAÇÃO DINÂMICA
+# ==========================================
+def obter_token_dinamico():
+    print("Autenticando no portal da Supercell...")
+    session = requests.Session()
+    
+    # Faz login usando os segredos do GitHub
+    login = session.post("https://developer.clashofclans.com/api/login", json={"email": SC_EMAIL, "password": SC_SENHA})
+    if login.status_code != 200:
+        raise Exception("Falha no login. Verifique seu email e senha no GitHub Secrets.")
+        
+    # Descobre o IP do servidor em nuvem
+    ip_nuvem = requests.get("https://api.ipify.org").text
+    print(f"IP da Nuvem detectado: {ip_nuvem}")
+    
+    # Limpa chaves antigas geradas pelo bot (limite é 10)
+    print("Limpando chaves antigas do bot...")
+    chaves = session.post("https://developer.clashofclans.com/api/apikey/list").json()
+    for chave in chaves.get("keys", []):
+        if chave.get("name") == "GitHub_Automacao":
+            session.post("https://developer.clashofclans.com/api/apikey/revoke", json={"id": chave["id"]})
+            
+    # Cria uma chave fresquinha para o IP atual
+    print("Gerando nova chave de acesso...")
+    nova_chave = session.post("https://developer.clashofclans.com/api/apikey/create", json={
+        "name": "GitHub_Automacao",
+        "description": "Gerado dinamicamente pelo pipeline",
+        "cidrRanges": [ip_nuvem],
+        "scopes": ["clash"]
+    }).json()
+    
+    return nova_chave.get("key", {}).get("key")
+
+# ==========================================
+# 3. EXTRAÇÃO
 # ==========================================
 def fetch_api(endpoint):
-    """Bate na API da Supercell baseada no endpoint passado."""
-    url = f'https://cocproxy.royaleapi.dev/v1/clans/{CLAN_TAG}{endpoint}'
+    url = f'https://api.clashofclans.com/v1/clans/{CLAN_TAG}{endpoint}'
     response = requests.get(url, headers=HEADERS)
     
     if response.status_code == 200:
@@ -38,18 +65,20 @@ def fetch_api(endpoint):
         return None
 
 # ==========================================
-# 3. TRANSFORMADORES (O 'T' do ETL)
+# 4. TRANSFORMADORES (O 'T' do ETL)
 # ==========================================
 def transformar_dados():
     print("Extraindo e cruzando dados...")
     
-    # --- A. Dados Base dos Membros ---
     dados_cla = fetch_api('')
+    
+    # Trava de segurança para impedir o erro do Pandas (AttributeError)
+    if dados_cla is None:
+        raise Exception("Não foi possível obter os dados base do clã. Interrompendo pipeline.")
+        
     df_base = pd.DataFrame(dados_cla.get('memberList', []))
     df_base = df_base[['name', 'tag', 'role', 'expLevel', 'trophies', 'donations', 'donationsReceived']]
-    # Taxa de Doação (Métrica de Engajamento)
-    df_base['TAXA_DOAÇÃO'] = round(df_base['donations'] / df_base['donationsReceived'].replace(0, 1), 2)
-    # --- B. Dados da Guerra Atual ---
+    
     dados_guerra = fetch_api('/currentwar')
     lista_guerra = []
     
@@ -69,7 +98,6 @@ def transformar_dados():
             
     df_guerra = pd.DataFrame(lista_guerra)
     
-    # --- C. Dados da Capital (Raid Weekend) ---
     dados_capital = fetch_api('/capitalraidseasons?limit=1')
     lista_capital = []
     
@@ -77,14 +105,12 @@ def transformar_dados():
         for membro in dados_capital['items'][0].get('members', []):
             lista_capital.append({
                 'tag': membro.get('tag'), 
-                # Mantido em minúsculo aqui para padronizar o rename no final
                 'capital_ataques': membro.get('attacks', 0),
                 'capital_ouro': membro.get('capitalResourcesLooted', 0) 
             })
             
     df_capital = pd.DataFrame(lista_capital)
     
-    # --- D. Cruzamento de Dados (LEFT JOIN) ---
     df_final = df_base.copy()
     
     if not df_guerra.empty:
@@ -101,10 +127,7 @@ def transformar_dados():
         df_final['capital_ouro'] = 0
         
     df_final.fillna(0, inplace=True)
-
-    df_final['data_coleta'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     
-    # --- E. Padronização e Tradução dos Cabeçalhos ---
     df_final = df_final.rename(columns={
         'name': 'NOME',
         'tag': 'TAG',
@@ -115,36 +138,30 @@ def transformar_dados():
         'donationsReceived': 'DOAÇÕES_RECEBIDAS',
         'guerra_ataques': 'ATAQUES_GUERRA',
         'guerra_estrelas': 'ESTRELAS_GUERRA',
-        'guerra_destruicao_total': 'DESTRUIÇÃO_GUERRA', # Adicionado
-        'capital_ataques': 'ATAQUES_CAPITAL',          # Corrigido
-        'capital_ouro': 'OURO_CAPITAL',                # Adicionado
-        'data_coleta': 'DATA_COLETA'
+        'guerra_destruicao_total': 'DESTRUIÇÃO_GUERRA',
+        'capital_ataques': 'ATAQUES_CAPITAL',          
+        'capital_ouro': 'OURO_CAPITAL'                
     })
 
-    # --- F. Tratamentos de Texto ---
-    # 1. Garante que as Tags também fiquem em maiúsculo
     df_final['TAG'] = df_final['TAG'].str.upper()
-
-    # 2. Tradução de Cargos (já estava perfeito em maiúsculo)
     mapa_cargos = {'leader': 'LÍDER', 'coLeader': 'COLÍDER', 'admin': 'ANCIÃO', 'member': 'MEMBRO'}
     df_final['CARGO'] = df_final['CARGO'].map(mapa_cargos).fillna(df_final['CARGO'])
+    df_final['TAXA_DOAÇÃO'] = round(df_final['DOAÇÕES'] / df_final['DOAÇÕES_RECEBIDAS'].replace(0, 1), 2)
+    df_final['DATA_COLETA'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
     return df_final
 
 # ==========================================
-# 4. CARGA NO SHEETS
+# 5. CARGA NO SHEETS
 # ==========================================
 def carregar_no_sheets(df):
     print("Conectando ao Google Sheets...")
     gc = gspread.service_account(filename=GCP_JSON_PATH)
     planilha = gc.open(PLANILHA_NOME)
-    
-    # Apontando para a aba específica
     aba = planilha.worksheet("DADOS")
     
     valores_existentes = aba.get_all_values()
     linhas_reais = [linha for linha in valores_existentes if any(str(celula).strip() for celula in linha)]
-    
     dados_para_inserir = []
     
     if len(linhas_reais) == 0:
@@ -162,5 +179,10 @@ def carregar_no_sheets(df):
 # ORQUESTRAÇÃO
 # ==========================================
 if __name__ == "__main__":
+    # 1. Busca o token dinâmico primeiro
+    token = obter_token_dinamico()
+    HEADERS['Authorization'] = f'Bearer {token}'
+    
+    # 2. Roda o pipeline
     df_final = transformar_dados()
     carregar_no_sheets(df_final)

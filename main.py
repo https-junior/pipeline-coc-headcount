@@ -116,7 +116,7 @@ def transformar_dados():
                 dados_cwl = res_cwl.json()
                 
                 # Verifica se é a guerra do seu clã e se os ataques estão liberados (inWar)
-                if dados_cwl.get('state') == 'inWar' and (dados_cwl.get('clan', {}).get('tag') == tag_original_cla or dados_cwl.get('opponent', {}).get('tag') == tag_original_cla):
+                if dados_cwl.get('state') in ['inWar', 'warEnded'] and (dados_cwl.get('clan', {}).get('tag') == tag_original_cla or dados_cwl.get('opponent', {}).get('tag') == tag_original_cla):
                     nosso_cla = dados_cwl['clan'] if dados_cwl['clan']['tag'] == tag_original_cla else dados_cwl['opponent']
                     
                     for membro in nosso_cla.get('members', []):

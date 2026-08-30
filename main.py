@@ -77,7 +77,28 @@ def transformar_dados():
         
     df_base = pd.DataFrame(dados_cla.get('memberList', []))
     df_base = df_base[['name', 'tag', 'role', 'expLevel', 'trophies', 'donations', 'donationsReceived']]
-    df_base['TAXA_DOAÇÃO'] = round(df_base['donations'] / df_base['donationsReceived'].replace(0, 1), 2)
+    
+    # ----------------------------------------------------
+    # Lógica de Taxa de Doação
+    # ----------------------------------------------------
+    def calcular_taxa(row):
+        doacoes = row['donations']
+        recebidas = row['donationsReceived']
+        
+        # 1. Se doou 0 e recebeu 0 = 0%
+        if doacoes == 0 and recebidas == 0:
+            return 0.0
+        
+        # 2. Se doou > 0 e recebeu 0 = 100% (Premiando a intenção)
+        elif doacoes > 0 and recebidas == 0:
+            return 1.0
+        
+        # 3. Qualquer outro cenário (doou > 0 e recebeu > 0, ou doou 0 e recebeu > 0)
+        else:
+            return round(doacoes / recebidas, 4) 
+            
+    df_base['TAXA_DOAÇÃO'] = df_base.apply(calcular_taxa, axis=1)
+    # ----------------------------------------------------
     
     # --- B. Dados da Guerra Atual ---
     dados_guerra = fetch_api('/currentwar')
@@ -158,7 +179,7 @@ def transformar_dados():
         df_final['guerra_estrelas'] = 0
         df_final['guerra_destruicao_total'] = 0
         
-    # 2. Acopla Liga (Ficará após a Guerra)
+    # 2. Acopla Liga
     if not df_liga.empty:
         df_final = pd.merge(df_final, df_liga, on='tag', how='left')
     else:
@@ -166,7 +187,7 @@ def transformar_dados():
         df_final['liga_estrelas'] = 0
         df_final['liga_destruicao_total'] = 0
         
-    # 3. Acopla Capital (Ficará após a Liga)
+    # 3. Acopla Capital
     if not df_capital.empty:
         df_final = pd.merge(df_final, df_capital, on='tag', how='left')
     else:

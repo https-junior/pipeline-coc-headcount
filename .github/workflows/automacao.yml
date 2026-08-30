@@ -3,7 +3,7 @@ name: Pipeline Diario CoC
 # Configura o "despertador"
 on:
   schedule:
-    # Roda todos os dias às 03:00 da manhã (Horário de Brasília) / 06:00 UTC
+    # Roda todos os dias às 22:33 da manhã (Horário de Brasília) / 06:00 UTC
     - cron: '33 1 * * *'
   # Permite que você rode manualmente clicando num botão no GitHub
   workflow_dispatch: 

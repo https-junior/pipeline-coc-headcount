@@ -9,7 +9,7 @@ from datetime import datetime, timezone, timedelta
 # ==========================================
 GCP_JSON_PATH = 'credenciais.json' 
 PLANILHA_NOME = 'Planilha CoC HeadCount'
-CLAN_TAG = '%232C8UROGOL' 
+CLAN_TAG = '%232C8UR0G0L' 
 
 # Resgatando credenciais do cofre do GitHub
 SC_EMAIL = os.environ.get('SUPERCELL_EMAIL')

@@ -120,8 +120,10 @@ def transformar_dados():
     df_guerra = pd.DataFrame(lista_guerra)
     
     # --- C. Dados da Liga de Guerras (CWL) ---
-    dados_liga_grupo = fetch_api('/clanwarleagues/leaguesgroup')
-    lista_liga = []
+    dados_liga_grupo = fetch_api('/currentwar/leaguegroup')
+    
+    # Usaremos um dicionário para acumular os ataques de todos os dias da liga
+    acumulado_liga = {}
     
     if dados_liga_grupo and dados_liga_grupo.get('state') != 'notInWar':
         # Mapeia todas as tags válidas da temporada
@@ -136,23 +138,30 @@ def transformar_dados():
             if res_cwl.status_code == 200:
                 dados_cwl = res_cwl.json()
                 
-                # Verifica se é a guerra do seu clã e se os ataques estão liberados (inWar)
+                # Verifica se é a guerra do seu clã e se os ataques estão liberados ou já acabaram
                 if dados_cwl.get('state') in ['inWar', 'warEnded'] and (dados_cwl.get('clan', {}).get('tag') == tag_original_cla or dados_cwl.get('opponent', {}).get('tag') == tag_original_cla):
                     nosso_cla = dados_cwl['clan'] if dados_cwl['clan']['tag'] == tag_original_cla else dados_cwl['opponent']
                     
                     for membro in nosso_cla.get('members', []):
+                        tag_membro = membro.get('tag')
                         ataques = membro.get('attacks', [])
-                        qtd_ataques = len(ataques)
-                        estrelas = sum(atk.get('stars', 0) for atk in ataques)
-                        destruicao = sum(atk.get('destructionPercentage', 0) for atk in ataques)
                         
-                        lista_liga.append({
-                            'tag': membro.get('tag'), 
-                            'liga_ataques': qtd_ataques, 
-                            'liga_estrelas': estrelas,
-                            'liga_destruicao_total': destruicao
-                        })
-                    break # Encontrou a guerra de hoje, interrompe a varredura
+                        # Se o membro ainda não está no dicionário, inicializa
+                        if tag_membro not in acumulado_liga:
+                            acumulado_liga[tag_membro] = {
+                                'tag': tag_membro, 
+                                'liga_ataques': 0, 
+                                'liga_estrelas': 0,
+                                'liga_destruicao_total': 0
+                            }
+                            
+                        # Acumula os stats de todos os dias
+                        acumulado_liga[tag_membro]['liga_ataques'] += len(ataques)
+                        acumulado_liga[tag_membro]['liga_estrelas'] += sum(atk.get('stars', 0) for atk in ataques)
+                        acumulado_liga[tag_membro]['liga_destruicao_total'] += sum(atk.get('destructionPercentage', 0) for atk in ataques)
+                    
+    # Transforma o dicionário acumulado de volta em uma lista para o Pandas
+    lista_liga = list(acumulado_liga.values())
     df_liga = pd.DataFrame(lista_liga)
 
     # --- D. Dados da Capital ---

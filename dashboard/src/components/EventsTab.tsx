@@ -292,7 +292,10 @@ export function EventsTab({
                 <table className="data-table" id="events-table">
                   <thead>
                     <tr>
-                      <th aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <th
+                        className="sticky-col"
+                        aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      >
                         <button
                           type="button"
                           className={`sort-btn ${sortKey === 'name' ? 'active' : ''}`}
@@ -403,7 +406,7 @@ export function EventsTab({
                           className={`clickable${podiumRank === 1 ? ' is-podium-1' : ''}`}
                           onClick={() => onSelectMember(row.tag)}
                         >
-                          <td>
+                          <td className="sticky-col">
                             <button
                               type="button"
                               className="member-cell-btn"
@@ -421,14 +424,16 @@ export function EventsTab({
                                   )}
                                 </span>
                               )}
-                              <span className="member-name-text">{row.name}</span>
-                              <span className="member-sub-meta">
-                                {formatRoleShort(row.role)}
-                                {row.status === 'INATIVO' && (
-                                  <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
-                                    Inativo
-                                  </span>
-                                )}
+                              <span className="member-cell-info">
+                                <span className="member-name-text">{row.name}</span>
+                                <span className="member-sub-meta">
+                                  {formatRoleShort(row.role)}
+                                  {row.status === 'INATIVO' && (
+                                    <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
+                                      Inativo
+                                    </span>
+                                  )}
+                                </span>
                               </span>
                             </button>
                           </td>

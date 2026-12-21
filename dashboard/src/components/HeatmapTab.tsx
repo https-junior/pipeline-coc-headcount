@@ -1,5 +1,5 @@
 import { ArrowLeftRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
 import { formatDecimal, formatInt, formatShortDateBR, getScoreTier } from '../utils/format';
@@ -15,6 +15,10 @@ interface HeatmapTabProps {
 type WindowSize = 8 | 12 | 0;
 type ColorMode = 'score' | 'status';
 type MemberSort = 'score' | 'name' | 'streak' | 'active_weeks';
+
+const DESKTOP_HEATMAP_QUERY = '(min-width: 1080px)';
+const MEMBER_COL_WIDTH = 220;
+const WEEK_COL_WIDTH = 58;
 
 function getHeatStyle(score: number): { background: string; color: string } {
   const tier = getScoreTier(score);
@@ -38,10 +42,17 @@ export function HeatmapTab({
   onSelectMember,
 }: HeatmapTabProps) {
   const { toolbarRef, isStuck } = useStickyToolbar<HTMLDivElement>();
+  const measureRef = useRef<HTMLDivElement>(null);
+  const headBarRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
   const [windowSize, setWindowSize] = useState<WindowSize>(8);
   const [newestFirst, setNewestFirst] = useState(true);
   const [colorMode, setColorMode] = useState<ColorMode>('score');
   const [memberSort, setMemberSort] = useState<MemberSort>('score');
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(DESKTOP_HEATMAP_QUERY).matches : false,
+  );
+  const [containerWidth, setContainerWidth] = useState(0);
 
   const eligibleWeeks = useMemo(
     () => (hidePartialWeeks ? weekMetas.filter((w) => !w.isPartial) : weekMetas),
@@ -52,6 +63,33 @@ export function HeatmapTab({
     const sliced = windowSize === 0 ? eligibleWeeks : eligibleWeeks.slice(-windowSize);
     return newestFirst ? [...sliced].reverse() : sliced;
   }, [eligibleWeeks, windowSize, newestFirst]);
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(DESKTOP_HEATMAP_QUERY);
+    const updateMedia = () => setIsDesktop(mq.matches);
+    updateMedia();
+    mq.addEventListener('change', updateMedia);
+
+    const el = measureRef.current;
+    const updateWidth = () => {
+      if (el) setContainerWidth(el.clientWidth);
+    };
+    updateWidth();
+
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateWidth);
+      observer.observe(el);
+    }
+    window.addEventListener('resize', updateWidth, { passive: true });
+
+    return () => {
+      observer?.disconnect();
+      mq.removeEventListener('change', updateMedia);
+      window.removeEventListener('resize', updateWidth);
+    };
+  }, [visibleWeeks.length]);
 
   const cellIndex = useMemo(() => {
     const map = new Map<string, WeeklyRecord>();
@@ -81,6 +119,57 @@ export function HeatmapTab({
       return b.health_score_current - a.health_score_current || a.name.localeCompare(b.name, 'pt-BR');
     });
   }, [filteredMembers, memberSort, visibleWeeks, cellIndex]);
+
+  const requiredWidth = MEMBER_COL_WIDTH + visibleWeeks.length * WEEK_COL_WIDTH;
+  const useSyncedOverflowHeader =
+    isDesktop && containerWidth > 0 && requiredWidth > containerWidth + 1;
+
+  function syncHeadScroll() {
+    const head = headBarRef.current;
+    const body = bodyScrollRef.current;
+    if (head && body && body.scrollLeft !== head.scrollLeft) {
+      body.scrollLeft = head.scrollLeft;
+    }
+  }
+
+  function syncBodyScroll() {
+    const head = headBarRef.current;
+    const body = bodyScrollRef.current;
+    if (head && body && head.scrollLeft !== body.scrollLeft) {
+      head.scrollLeft = body.scrollLeft;
+    }
+  }
+
+  function renderWeekHeaders() {
+    return (
+      <tr>
+        <th className="sticky-col">Membro</th>
+        {visibleWeeks.map((w) => (
+          <th
+            key={w.weekIso}
+            title={`${w.weekIso}: ${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)}${w.isPartial ? ` (${w.daysCollected} dias coletados)` : ''}`}
+          >
+            <span className={w.isPartial ? 'heatmap-week-partial' : undefined}>
+              {w.shortLabel}
+              {w.isPartial ? '*' : ''}
+            </span>
+            <span className="heatmap-week-sub">{formatShortDateBR(w.weekStart)}</span>
+          </th>
+        ))}
+      </tr>
+    );
+  }
+
+  function renderColGroup() {
+    return (
+      <colgroup>
+        <col style={{ width: MEMBER_COL_WIDTH }} />
+        {visibleWeeks.map((w) => (
+          <col key={w.weekIso} style={{ width: WEEK_COL_WIDTH }} />
+        ))}
+      </colgroup>
+    );
+  }
 
   function buildTooltip(memberName: string, w: WeekMeta, r: WeeklyRecord): string {
     const pillars = [
@@ -191,88 +280,103 @@ export function HeatmapTab({
             </p>
           </div>
         ) : (
-          <div className="table-scroll" id="heatmap-scroll-container">
-            <table className="heatmap-table" id="heatmap-table">
-              <thead>
-                <tr>
-                  <th className="sticky-col">Membro</th>
-                  {visibleWeeks.map((w) => (
-                    <th
-                      key={w.weekIso}
-                      title={`${w.weekIso}: ${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)}${w.isPartial ? ` (${w.daysCollected} dias coletados)` : ''}`}
-                    >
-                      <span className={w.isPartial ? 'heatmap-week-partial' : undefined}>
-                        {w.shortLabel}
-                        {w.isPartial ? '*' : ''}
-                      </span>
-                      <span className="heatmap-week-sub">{formatShortDateBR(w.weekStart)}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sortedMembers.map((m) => (
-                  <tr key={m.tag}>
-                    <td className="sticky-col">
-                      <button
-                        type="button"
-                        className="member-cell-btn"
-                        onClick={() => onSelectMember(m.tag)}
-                      >
-                        <span className="member-name-text">{m.name}</span>
-                        <span className="member-sub-meta mono">
-                          {formatDecimal(m.health_score_current)}
-                        </span>
-                      </button>
-                    </td>
-                    {visibleWeeks.map((w) => {
-                      const rec = cellIndex.get(`${m.tag}__${w.weekIso}`);
-                      if (!rec) {
-                        return (
-                          <td key={`${m.tag}-${w.weekIso}`}>
-                            <span className="heat-absent" title={`${m.name} — ausente em ${w.weekIso}`}>
-                              ·
-                            </span>
-                          </td>
-                        );
-                      }
-                      const title = buildTooltip(m.name, w, rec);
-                      if (colorMode === 'status') {
-                        const isActive = rec.active_overall === 1;
+          <div ref={measureRef} className="heatmap-wrap">
+            {useSyncedOverflowHeader && (
+              <div
+                ref={headBarRef}
+                className="heatmap-sticky-head-bar"
+                aria-hidden="true"
+                onScroll={syncHeadScroll}
+              >
+                <table
+                  className="heatmap-table heatmap-table-fixed"
+                  style={{ width: requiredWidth }}
+                >
+                  {renderColGroup()}
+                  <thead>{renderWeekHeaders()}</thead>
+                </table>
+              </div>
+            )}
+
+            <div
+              ref={bodyScrollRef}
+              className={`table-scroll${useSyncedOverflowHeader ? ' has-x-overflow' : ''}`}
+              id="heatmap-scroll-container"
+              onScroll={useSyncedOverflowHeader ? syncBodyScroll : undefined}
+            >
+              <table
+                className={`heatmap-table${useSyncedOverflowHeader ? ' heatmap-table-fixed' : ''}`}
+                id="heatmap-table"
+                style={useSyncedOverflowHeader ? { width: requiredWidth } : undefined}
+              >
+                {useSyncedOverflowHeader && renderColGroup()}
+                <thead className={useSyncedOverflowHeader ? 'heatmap-thead-hidden' : undefined}>
+                  {renderWeekHeaders()}
+                </thead>
+                <tbody>
+                  {sortedMembers.map((m) => (
+                    <tr key={m.tag}>
+                      <td className="sticky-col">
+                        <button
+                          type="button"
+                          className="member-cell-btn"
+                          onClick={() => onSelectMember(m.tag)}
+                        >
+                          <span className="member-name-text">{m.name}</span>
+                          <span className="member-sub-meta mono">
+                            {formatDecimal(m.health_score_current)}
+                          </span>
+                        </button>
+                      </td>
+                      {visibleWeeks.map((w) => {
+                        const rec = cellIndex.get(`${m.tag}__${w.weekIso}`);
+                        if (!rec) {
+                          return (
+                            <td key={`${m.tag}-${w.weekIso}`}>
+                              <span className="heat-absent" title={`${m.name} — ausente em ${w.weekIso}`}>
+                                ·
+                              </span>
+                            </td>
+                          );
+                        }
+                        const title = buildTooltip(m.name, w, rec);
+                        if (colorMode === 'status') {
+                          const isActive = rec.active_overall === 1;
+                          return (
+                            <td key={`${m.tag}-${w.weekIso}`}>
+                              <button
+                                type="button"
+                                className={`heat-cell ${isActive ? 'heat-status-on' : 'heat-status-off'}`}
+                                title={title}
+                                aria-label={title}
+                                onClick={() => onSelectMember(m.tag)}
+                              >
+                                {isActive ? 'AT' : 'IN'}
+                              </button>
+                            </td>
+                          );
+                        }
+                        const st = getHeatStyle(rec.health_score);
                         return (
                           <td key={`${m.tag}-${w.weekIso}`}>
                             <button
                               type="button"
-                              className={`heat-cell ${isActive ? 'heat-status-on' : 'heat-status-off'}`}
+                              className="heat-cell"
+                              style={st}
                               title={title}
                               aria-label={title}
                               onClick={() => onSelectMember(m.tag)}
                             >
-                              {isActive ? 'AT' : 'IN'}
+                              {Math.round(rec.health_score)}
                             </button>
                           </td>
                         );
-                      }
-                      const st = getHeatStyle(rec.health_score);
-                      return (
-                        <td key={`${m.tag}-${w.weekIso}`}>
-                          <button
-                            type="button"
-                            className="heat-cell"
-                            style={st}
-                            title={title}
-                            aria-label={title}
-                            onClick={() => onSelectMember(m.tag)}
-                          >
-                            {Math.round(rec.health_score)}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

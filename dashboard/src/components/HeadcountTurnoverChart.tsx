@@ -194,7 +194,7 @@ export function HeadcountTurnoverChart({
             fontSize="9.5"
             fontFamily="var(--font-mono)"
           >
-            ±
+            ±0
           </text>
 
           {points.map((p, i) => {

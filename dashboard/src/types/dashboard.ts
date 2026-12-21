@@ -32,6 +32,7 @@ export interface DedupTotals {
 export interface ClanSummary {
   clan_tag: string;
   clan_name: string;
+  clan_badge_path?: string;
   clan_level: number | null;
   clan_points: number | null;
   clan_capital_points: number | null;

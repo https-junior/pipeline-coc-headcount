@@ -7,6 +7,8 @@ import { defineConfig, type Plugin } from 'vite';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_SOURCE_PATH = path.resolve(__dirname, '../docs/data/dashboard.json');
 const DIST_DATA_RELATIVE = path.join('data', 'dashboard.json');
+const BADGE_SOURCE_PATH = path.resolve(__dirname, '../docs/data/clan-badge.png');
+const DIST_BADGE_RELATIVE = path.join('data', 'clan-badge.png');
 
 function dashboardDataPlugin(): Plugin {
   let outDir = path.resolve(__dirname, 'dist');
@@ -19,6 +21,17 @@ function dashboardDataPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const cleanUrl = (req.url ?? '').split('?')[0];
+        if (cleanUrl.endsWith('/data/clan-badge.png')) {
+          if (!fs.existsSync(BADGE_SOURCE_PATH)) {
+            res.statusCode = 404;
+            res.end('clan-badge.png not found');
+            return;
+          }
+          res.setHeader('Content-Type', 'image/png');
+          res.setHeader('Cache-Control', 'no-cache');
+          fs.createReadStream(BADGE_SOURCE_PATH).pipe(res);
+          return;
+        }
         if (!cleanUrl.endsWith('/data/dashboard.json')) {
           next();
           return;
@@ -45,6 +58,12 @@ function dashboardDataPlugin(): Plugin {
       const targetPath = path.join(outDir, DIST_DATA_RELATIVE);
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
       fs.writeFileSync(targetPath, raw, 'utf-8');
+
+      if (fs.existsSync(BADGE_SOURCE_PATH)) {
+        const badgeTarget = path.join(outDir, DIST_BADGE_RELATIVE);
+        fs.mkdirSync(path.dirname(badgeTarget), { recursive: true });
+        fs.copyFileSync(BADGE_SOURCE_PATH, badgeTarget);
+      }
     },
   };
 }

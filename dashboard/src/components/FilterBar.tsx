@@ -29,6 +29,18 @@ export function FilterBar({
 }: FilterBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    setIsNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -71,7 +83,7 @@ export function FilterBar({
                 id="global-search-input"
                 type="search"
                 className="search-input"
-                placeholder="Buscar nome ou #TAG... (/)"
+                placeholder={isNarrow ? 'Buscar membro...' : 'Buscar nome ou #TAG... (/)'}
                 value={filters.search}
                 onChange={(e) => onChange({ ...filters, search: e.target.value })}
               />

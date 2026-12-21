@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from datetime import datetime
 import logging
+from pathlib import Path
 from typing import Any, Callable
 
 import gspread
 
 from src.analytics import modelar_dados_analiticos
 from src.coc_auth import obter_token_dinamico, revogar_chave_dinamica
-from src.coc_client import CoCClient
+from src.coc_client import CoCClient, baixar_brasao_cla
 from src.config import PipelineConfig, load_config
 from src.dashboard_export import exportar_dashboard_json
 from src.sheets_loader import (
@@ -32,6 +33,7 @@ def run_modeling(
     write_sheets: bool = True,
     write_json: bool = True,
     dashboard_path: str | None = None,
+    badge_path: str | None = None,
 ) -> dict[str, Any]:
     """Lê abas brutas do Sheets, executa modelagem/deduplicação e exporta abas + JSON."""
     cfg = config or load_config()
@@ -74,6 +76,11 @@ def run_modeling(
 
     if write_json:
         destino = dashboard_path or cfg.dashboard_json_path
+        badge_destino = (
+            badge_path
+            if badge_path is not None
+            else (cfg.clan_badge_path if dashboard_path is None else None)
+        )
         logger.info("Exportando dashboard JSON para %s...", destino)
         caminho = exportar_dashboard_json(
             analytical,
@@ -81,6 +88,7 @@ def run_modeling(
             health_config=cfg.health_score,
             output_path=destino,
             generated_at=now_dt,
+            badge_path=badge_destino,
         )
         resultado["dashboard_json"] = str(caminho)
 
@@ -95,6 +103,7 @@ def run_pipeline(
     auth_fn: Callable = obter_token_dinamico,
     revoke_fn: Callable = revogar_chave_dinamica,
     coc_client_cls: type[CoCClient] = CoCClient,
+    badge_download_fn: Callable = baixar_brasao_cla,
     sheets_loader_fn: Callable = carregar_datasets_no_sheets,
     modeling_fn: Callable = run_modeling,
     only_model: bool = False,
@@ -102,21 +111,24 @@ def run_pipeline(
     write_sheets: bool = True,
     write_json: bool = True,
     dashboard_path: str | None = None,
+    badge_path: str | None = None,
 ) -> dict[str, Any]:
     """Executa coleta diária + modelagem analítica + export JSON (ou somente modelagem)."""
     cfg = config or load_config()
 
     if only_model:
         logger.info("Modo --only-model ativo: pulando autenticação e coleta na API CoC.")
+        model_kwargs: dict[str, Any] = {
+            "now_dt": now_dt,
+            "write_sheets": write_sheets,
+            "write_json": write_json,
+            "dashboard_path": dashboard_path,
+        }
+        if badge_path is not None:
+            model_kwargs["badge_path"] = badge_path
         return {
             "coleta": None,
-            "modelagem": modeling_fn(
-                cfg,
-                now_dt=now_dt,
-                write_sheets=write_sheets,
-                write_json=write_json,
-                dashboard_path=dashboard_path,
-            ),
+            "modelagem": modeling_fn(cfg, **model_kwargs),
         }
 
     chave_temp = auth_fn(
@@ -148,6 +160,23 @@ def run_pipeline(
             logger.info("Coletando perfis individuais de %d membro(s)...", len(tags_membros))
             perfis_jogadores = coc.get_players(tags_membros)
 
+        badge_destino = badge_path or (
+            str(Path(dashboard_path).parent / "clan-badge.png")
+            if dashboard_path
+            else cfg.clan_badge_path
+        )
+        try:
+            badge_download_fn(
+                dados_cla,
+                output_path=badge_destino,
+                timeout=cfg.http_timeout,
+            )
+        except Exception as exc:  # pragma: no cover - proteção extra contra falhas inesperadas
+            logger.warning(
+                "Erro inesperado ao baixar brasão do clã (%s); seguindo pipeline normalmente.",
+                exc.__class__.__name__,
+            )
+
         logger.info("Transformando dados para DADOS, SNAPSHOTS_ENRIQUECIDOS e CLA_META_RAW...")
         datasets = transformar_tudo(
             dados_cla=dados_cla,
@@ -170,13 +199,15 @@ def run_pipeline(
 
         resultado_modelagem = None
         if not skip_model:
-            resultado_modelagem = modeling_fn(
-                cfg,
-                now_dt=now_dt,
-                write_sheets=write_sheets,
-                write_json=write_json,
-                dashboard_path=dashboard_path,
-            )
+            model_kwargs = {
+                "now_dt": now_dt,
+                "write_sheets": write_sheets,
+                "write_json": write_json,
+                "dashboard_path": dashboard_path,
+            }
+            if badge_path is not None:
+                model_kwargs["badge_path"] = badge_path
+            resultado_modelagem = modeling_fn(cfg, **model_kwargs)
 
         resultado = {"coleta": resultado_coleta, "modelagem": resultado_modelagem}
         logger.info("Pipeline finalizado: %s", resultado)

@@ -1,4 +1,5 @@
 import { Flame, Info, Shield, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { ClanSummary } from '../types/dashboard';
 import { formatDateBR, formatDateTimeBR, formatInt } from '../utils/format';
 import { ClanEmblemIcon } from './CocIcons';
@@ -10,13 +11,53 @@ interface HeaderProps {
 }
 
 export function Header({ summary, generatedAt, onOpenFormula }: HeaderProps) {
+  const badgeSrc = summary.clan_badge_path?.trim() || '';
+  const [badgeLoaded, setBadgeLoaded] = useState(false);
+  const [badgeFailed, setBadgeFailed] = useState(false);
+
+  useEffect(() => {
+    setBadgeLoaded(false);
+    setBadgeFailed(false);
+  }, [badgeSrc]);
+
+  useEffect(() => {
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    if (badgeLoaded && badgeSrc) {
+      link.type = 'image/png';
+      link.href = badgeSrc;
+    } else {
+      link.type = 'image/svg+xml';
+      link.href = './favicon.svg';
+    }
+  }, [badgeLoaded, badgeSrc]);
+
   return (
     <header className="site-header" id="site-header">
       <div className="container">
         <div className="header-inner">
           <div className="clan-identity">
             <div className="clan-emblem" aria-hidden="true">
-              <ClanEmblemIcon size={36} />
+              {(!badgeSrc || badgeFailed || !badgeLoaded) && <ClanEmblemIcon size={36} />}
+              {badgeSrc && !badgeFailed && (
+                <img
+                  src={badgeSrc}
+                  alt=""
+                  width={42}
+                  height={42}
+                  decoding="async"
+                  className={`clan-badge-img${badgeLoaded ? ' is-loaded' : ''}`}
+                  onLoad={() => setBadgeLoaded(true)}
+                  onError={() => {
+                    setBadgeLoaded(false);
+                    setBadgeFailed(true);
+                  }}
+                />
+              )}
             </div>
             <div className="clan-title-group">
               <div className="clan-name-row">
@@ -42,8 +83,11 @@ export function Header({ summary, generatedAt, onOpenFormula }: HeaderProps) {
                   <strong className="mono">{formatInt(summary.war_win_streak ?? 0)}</strong>
                 </span>
                 {summary.clan_points !== null && (
-                  <span className="meta-chip">
-                    Pontos: <strong className="mono">{formatInt(summary.clan_points)}</strong>
+                  <span
+                    className="meta-chip"
+                    title="Pontuação oficial de ranking do clã na Vila Principal (soma ponderada dos membros no jogo)"
+                  >
+                    Pontos do Clã: <strong className="mono">{formatInt(summary.clan_points)}</strong>
                   </span>
                 )}
               </div>
@@ -53,11 +97,11 @@ export function Header({ summary, generatedAt, onOpenFormula }: HeaderProps) {
           <div className="header-actions">
             <div className="sync-meta">
               <span>
-                Última coleta:{' '}
+                Última atualização:{' '}
                 <strong className="mono">{formatDateTimeBR(generatedAt)}</strong>
               </span>
               <span>
-                Base histórica: {formatDateBR(summary.date_start)} – {formatDateBR(summary.date_end)}{' '}
+                Período histórico: {formatDateBR(summary.date_start)} – {formatDateBR(summary.date_end)}{' '}
                 (<span className="mono">{summary.collected_days}</span> dias)
               </span>
             </div>

@@ -26,7 +26,7 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
       name: 'Doações',
       weight: config.peso_doacoes,
       when: 'Sempre aplicável',
-      formula: `min(100, (doações_semana / ${formatInt(config.meta_doacoes_semanal)}) × 100)`,
+      formula: `até 100 pontos: (doações na semana ÷ ${formatInt(config.meta_doacoes_semanal)}) × 100`,
     },
     {
       name: 'Guerra Regular',
@@ -50,7 +50,7 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
       name: 'Consistência',
       weight: config.peso_consistencia,
       when: 'Sempre aplicável',
-      formula: `% de semanas com Ativo Geral = 1 nas últimas até ${config.janelas_consistencia_semanas} semanas`,
+      formula: `% de semanas com participação ativa nas últimas até ${config.janelas_consistencia_semanas} semanas`,
     },
   ];
 
@@ -91,16 +91,16 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
 
         <div className="modal-body">
           <p style={{ margin: 0 }}>
-            O score semanal mede o engajamento real de cada jogador usando os pesos configurados
+            A nota semanal mede o engajamento real de cada jogador usando os pesos configurados
             para o clã (soma base: <strong className="mono text-gold">{totalWeights}</strong>). Quando
             um pilar não se aplica na semana (ex.: sem CWL, não escalado em guerra ou guerra em
             preparação), seu peso é redistribuído proporcionalmente entre os pilares aplicáveis.
           </p>
 
           <div className="formula-box">
-            SCORE_SEMANAL = soma(peso_p × sub_score_p) / soma(pesos_dos_pilares_aplicáveis)
+            <strong>Nota Semanal</strong> = soma(peso × nota do pilar) ÷ soma(pesos aplicáveis)
             <br />
-            SCORE_ATUAL = média ponderada das últimas até 4 semanas consolidadas (40% • 30% • 20% • 10%)
+            <strong>Health Score Atual</strong> = média ponderada das últimas até 4 semanas consolidadas (40% • 30% • 20% • 10%)
           </div>
 
           <div className="table-scroll">
@@ -110,7 +110,7 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
                   <th>Pilar</th>
                   <th>Peso</th>
                   <th>Aplicabilidade</th>
-                  <th>Cálculo do sub-score (0–100)</th>
+                  <th>Cálculo da nota do pilar (0–100)</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,7 +121,7 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
                     </td>
                     <td className="mono text-gold">{p.weight}</td>
                     <td>{p.when}</td>
-                    <td className="mono" style={{ fontSize: '0.74rem' }}>
+                    <td style={{ fontSize: '0.78rem' }}>
                       {p.formula}
                     </td>
                   </tr>

@@ -156,6 +156,7 @@ def construir_dashboard_payload(
     clan_tag: str,
     health_config: HealthScoreConfig | None = None,
     generated_at: datetime | None = None,
+    clan_badge_path: str = "",
 ) -> dict[str, Any]:
     """Monta o dicionário serializável do dashboard sem qualquer dado sensível."""
     cfg = health_config or HealthScoreConfig()
@@ -219,6 +220,7 @@ def construir_dashboard_payload(
     clan_summary: dict[str, Any] = {
         "clan_tag": meta.get("clan_tag") or clan_tag,
         "clan_name": meta.get("clan_nome") or "",
+        "clan_badge_path": clan_badge_path,
         "clan_level": meta.get("clan_level"),
         "clan_points": meta.get("clan_points"),
         "clan_capital_points": meta.get("clan_capital_points"),
@@ -259,15 +261,23 @@ def exportar_dashboard_json(
     health_config: HealthScoreConfig | None = None,
     output_path: str | Path = DEFAULT_DASHBOARD_JSON_PATH,
     generated_at: datetime | None = None,
+    badge_path: str | Path | None = None,
 ) -> Path:
     """Serializa e grava o dashboard JSON de forma compacta e estrita (allow_nan=False)."""
+    destino = Path(output_path)
+    badge_file = Path(badge_path) if badge_path is not None else destino.parent / "clan-badge.png"
+    clan_badge_rel = (
+        "./data/clan-badge.png"
+        if badge_file.is_file() and badge_file.stat().st_size > 0
+        else ""
+    )
     payload = construir_dashboard_payload(
         analytical,
         clan_tag=clan_tag,
         health_config=health_config,
         generated_at=generated_at,
+        clan_badge_path=clan_badge_rel,
     )
-    destino = Path(output_path)
     destino.parent.mkdir(parents=True, exist_ok=True)
     conteudo = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     destino.write_text(conteudo + "\n", encoding="utf-8")

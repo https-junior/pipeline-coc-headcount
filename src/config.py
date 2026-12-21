@@ -24,6 +24,7 @@ ABA_FATO_EVENTOS = "FATO_EVENTOS"
 ABA_RESUMO_CLA = "RESUMO_CLA"
 
 DEFAULT_DASHBOARD_JSON_PATH = "docs/data/dashboard.json"
+DEFAULT_CLAN_BADGE_PATH = "docs/data/clan-badge.png"
 
 # Esquema imutável da aba DADOS (A:Q). A aba BASE_TRATADA depende de ={DADOS!A:Q}.
 DADOS_COLUMNS: list[str] = [
@@ -389,6 +390,7 @@ class PipelineConfig:
     http_max_retries: int = 5
     http_backoff_factor: float = 2.0
     dashboard_json_path: str = DEFAULT_DASHBOARD_JSON_PATH
+    clan_badge_path: str = DEFAULT_CLAN_BADGE_PATH
     health_score: HealthScoreConfig = HealthScoreConfig()
 
 
@@ -401,6 +403,7 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
     gcp_json = (env.get("GCP_CREDENTIALS") or "").strip() or None
     gcp_path = (env.get("GCP_CREDENTIALS_PATH") or "").strip() or DEFAULT_GCP_CREDENTIALS_PATH
     dashboard_json_path = (env.get("DASHBOARD_JSON_PATH") or "").strip() or DEFAULT_DASHBOARD_JSON_PATH
+    clan_badge_path = (env.get("CLAN_BADGE_PATH") or "").strip() or DEFAULT_CLAN_BADGE_PATH
 
     health_score = HealthScoreConfig(
         peso_doacoes=float(env.get("PESO_DOACOES") or 20.0),
@@ -427,5 +430,6 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
         http_max_retries=int(env.get("HTTP_MAX_RETRIES") or 5),
         http_backoff_factor=float(env.get("HTTP_BACKOFF_FACTOR") or 2.0),
         dashboard_json_path=dashboard_json_path,
+        clan_badge_path=clan_badge_path,
         health_score=health_score,
     )

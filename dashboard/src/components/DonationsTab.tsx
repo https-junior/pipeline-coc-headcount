@@ -24,7 +24,7 @@ interface DonationsTabProps {
   onSelectMember: (tag: string) => void;
 }
 
-type SortKey = 'donations' | 'received' | 'netBalance' | 'ratio' | 'name';
+type SortKey = 'donations' | 'received' | 'netBalance' | 'ratio' | 'seasons' | 'name';
 
 export function DonationsTab({
   seasons,
@@ -48,35 +48,81 @@ export function DonationsTab({
     [seasons],
   );
 
-  const selectedSeason = useMemo(
-    () => seasons.find((s) => s.season === selectedSeasonId) ?? orderedSeasonsDesc[0] ?? null,
-    [seasons, selectedSeasonId, orderedSeasonsDesc],
-  );
+  const isAllSeasons = selectedSeasonId === 'ALL';
+
+  const selectedSeason = useMemo(() => {
+    if (isAllSeasons) return null;
+    return seasons.find((s) => s.season === selectedSeasonId) ?? orderedSeasonsDesc[0] ?? null;
+  }, [isAllSeasons, seasons, selectedSeasonId, orderedSeasonsDesc]);
+
+  const allSeasonsSummary = useMemo(() => {
+    if (seasons.length === 0) return null;
+    let totalDonations = 0;
+    let totalReceived = 0;
+    let startDate = '';
+    let endDate = '';
+    for (const s of seasons) {
+      totalDonations += s.total_donations;
+      totalReceived += s.total_received;
+      if (s.start_date && (!startDate || s.start_date < startDate)) startDate = s.start_date;
+      if (s.end_date && (!endDate || s.end_date > endDate)) endDate = s.end_date;
+    }
+    const donByTag = new Map<string, number>();
+    for (const ev of events) {
+      if (ev.event_type !== 'DOACAO_TEMPORADA') continue;
+      donByTag.set(ev.tag, (donByTag.get(ev.tag) ?? 0) + ev.donations);
+    }
+    let activeDonors = 0;
+    for (const total of donByTag.values()) {
+      if (total > 0) activeDonors += 1;
+    }
+    return {
+      totalDonations,
+      totalReceived,
+      startDate,
+      endDate,
+      activeDonors,
+    };
+  }, [seasons, events]);
+
+  function handleSelectSeason(nextId: string) {
+    setSelectedSeasonId(nextId);
+    if (nextId !== 'ALL' && sortKey === 'seasons') {
+      setSortKey('donations');
+      setSortDir('desc');
+    }
+  }
 
   const scoped = useMemo(() => {
-    if (!selectedSeason) {
+    if (!isAllSeasons && !selectedSeason) {
       return {
         rows: [],
         totals: { donations: 0, received: 0, netBalance: 0, activeDonors: 0, totalMembers: 0, ratio: null },
       };
     }
-    return buildScopedDonationRows(selectedSeason, events, members, memberByTag, filters);
-  }, [selectedSeason, events, members, memberByTag, filters]);
+    return buildScopedDonationRows(
+      isAllSeasons ? 'ALL' : selectedSeason!,
+      events,
+      members,
+      memberByTag,
+      filters,
+    );
+  }, [isAllSeasons, selectedSeason, events, members, memberByTag, filters]);
 
   const sortedRows = useMemo(() => {
     const dir = sortDir === 'asc' ? 1 : -1;
     return [...scoped.rows].sort((a, b) => {
       let cmp = 0;
       if (sortKey === 'name') cmp = a.name.localeCompare(b.name, 'pt-BR');
+      else if (sortKey === 'seasons') cmp = a.seasonsCount - b.seasonsCount;
       else if (sortKey === 'donations') cmp = a.donations - b.donations;
       else if (sortKey === 'received') cmp = a.received - b.received;
       else if (sortKey === 'netBalance') cmp = a.netBalance - b.netBalance;
-      else if (sortKey === 'ratio') {
-        const aVal = a.ratioSort === Number.POSITIVE_INFINITY ? 1e9 : a.ratioSort;
-        const bVal = b.ratioSort === Number.POSITIVE_INFINITY ? 1e9 : b.ratioSort;
-        cmp = aVal - bVal;
-      }
+      else if (sortKey === 'ratio') cmp = a.ratioSort - b.ratioSort;
       if (cmp !== 0) return cmp * dir;
+      if (b.donations !== a.donations) return b.donations - a.donations;
+      if (b.netBalance !== a.netBalance) return b.netBalance - a.netBalance;
+      if (Math.abs(b.ratioSort - a.ratioSort) > 1e-9) return b.ratioSort - a.ratioSort;
       return a.name.localeCompare(b.name, 'pt-BR');
     });
   }, [scoped.rows, sortKey, sortDir]);
@@ -100,11 +146,23 @@ export function DonationsTab({
     return sortDir === 'asc' ? <ArrowUp size={12} aria-hidden="true" /> : <ArrowDown size={12} aria-hidden="true" />;
   }
 
-  const differsFromClanTotal =
-    selectedSeason !== null &&
-    (scoped.totals.donations !== selectedSeason.total_donations ||
-      scoped.totals.received !== selectedSeason.total_received);
+  const clanRefTotals = isAllSeasons
+    ? allSeasonsSummary
+    : selectedSeason
+      ? {
+          totalDonations: selectedSeason.total_donations,
+          totalReceived: selectedSeason.total_received,
+          activeDonors: selectedSeason.active_donors,
+        }
+      : null;
 
+  const differsFromClanTotal =
+    clanRefTotals !== null &&
+    (scoped.totals.donations !== clanRefTotals.totalDonations ||
+      scoped.totals.received !== clanRefTotals.totalReceived);
+
+  const periodStart = isAllSeasons ? allSeasonsSummary?.startDate ?? '' : selectedSeason?.start_date ?? '';
+  const periodEnd = isAllSeasons ? allSeasonsSummary?.endDate ?? '' : selectedSeason?.end_date ?? '';
   const showPodium = sortDir === 'desc' && sortKey !== 'name';
 
   return (
@@ -121,23 +179,24 @@ export function DonationsTab({
             <select
               id="donation-season-select"
               className="select-field mono"
-              value={selectedSeason?.season ?? ''}
-              onChange={(e) => setSelectedSeasonId(e.target.value)}
+              value={isAllSeasons ? 'ALL' : selectedSeason?.season ?? ''}
+              onChange={(e) => handleSelectSeason(e.target.value)}
             >
+              <option value="ALL">Todas as temporadas ({seasons.length})</option>
               {orderedSeasonsDesc.map((s) => (
                 <option key={s.season} value={s.season}>
                   {s.season} ({formatSeasonLabel(s.season)}) {s.is_current ? '• atual' : ''}
                 </option>
               ))}
             </select>
-            {selectedSeason && (
+            {(periodStart || periodEnd) && (
               <span className="meta-chip" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Período: <strong className="mono">{formatDateBR(selectedSeason.start_date)}</strong> –{' '}
-                <strong className="mono">{formatDateBR(selectedSeason.end_date)}</strong>
+                Período: <strong className="mono">{formatDateBR(periodStart)}</strong> –{' '}
+                <strong className="mono">{formatDateBR(periodEnd)}</strong>
               </span>
             )}
           </div>
-          {selectedSeason?.is_current && (
+          {!isAllSeasons && selectedSeason?.is_current && (
             <span className="badge badge-gold">Temporada em andamento</span>
           )}
         </div>
@@ -150,8 +209,8 @@ export function DonationsTab({
           value={formatInt(scoped.totals.donations)}
           tone="gold"
           sub={
-            differsFromClanTotal && selectedSeason
-              ? `Total geral do clã: ${formatInt(selectedSeason.total_donations)}`
+            differsFromClanTotal && clanRefTotals
+              ? `Total geral do clã: ${formatInt(clanRefTotals.totalDonations)}`
               : 'Conforme filtros aplicados'
           }
         />
@@ -160,8 +219,8 @@ export function DonationsTab({
           label="Total Recebidas"
           value={formatInt(scoped.totals.received)}
           sub={
-            differsFromClanTotal && selectedSeason
-              ? `Total geral do clã: ${formatInt(selectedSeason.total_received)}`
+            differsFromClanTotal && clanRefTotals
+              ? `Total geral do clã: ${formatInt(clanRefTotals.totalReceived)}`
               : 'Conforme filtros aplicados'
           }
         />
@@ -193,15 +252,17 @@ export function DonationsTab({
 
       <SeasonComparisonChart
         seasons={seasons}
-        selectedSeason={selectedSeason?.season ?? ''}
-        onSelectSeason={setSelectedSeasonId}
+        selectedSeason={isAllSeasons ? 'ALL' : selectedSeason?.season ?? ''}
+        onSelectSeason={handleSelectSeason}
       />
 
       <div className="panel">
         <div className="panel-header">
           <div>
             <h2 className="panel-title">
-              Ranking da Temporada {selectedSeason ? selectedSeason.season : ''}
+              {isAllSeasons
+                ? `Ranking Acumulado — Todas as Temporadas (${seasons.length})`
+                : `Ranking da Temporada ${selectedSeason ? selectedSeason.season : ''}`}
             </h2>
             <p className="panel-subtitle">
               Totais calculados conforme os filtros ativos
@@ -218,7 +279,10 @@ export function DonationsTab({
             <table className="data-table" id="donations-table">
               <thead>
                 <tr>
-                  <th aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <th
+                    className="sticky-col"
+                    aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                  >
                     <button
                       type="button"
                       className={`sort-btn ${sortKey === 'name' ? 'active' : ''}`}
@@ -227,6 +291,17 @@ export function DonationsTab({
                       Membro {renderSortIcon('name')}
                     </button>
                   </th>
+                  {isAllSeasons && (
+                    <th className="num" aria-sort={sortKey === 'seasons' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button
+                        type="button"
+                        className={`sort-btn ${sortKey === 'seasons' ? 'active' : ''}`}
+                        onClick={() => toggleSort('seasons')}
+                      >
+                        Temporadas {renderSortIcon('seasons')}
+                      </button>
+                    </th>
+                  )}
                   <th className="num" aria-sort={sortKey === 'donations' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                     <button
                       type="button"
@@ -274,7 +349,9 @@ export function DonationsTab({
                         ? row.received > 0
                         : sortKey === 'netBalance'
                           ? row.netBalance > 0
-                          : row.ratioSort > 0;
+                          : sortKey === 'seasons'
+                            ? row.seasonsCount > 0
+                            : row.ratioSort > 0;
                   const podiumRank =
                     showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
                   return (
@@ -283,7 +360,7 @@ export function DonationsTab({
                       className={`clickable${podiumRank === 1 ? ' is-podium-1' : ''}`}
                       onClick={() => onSelectMember(row.tag)}
                     >
-                      <td>
+                      <td className="sticky-col">
                         <button
                           type="button"
                           className="member-cell-btn"
@@ -301,17 +378,22 @@ export function DonationsTab({
                               )}
                             </span>
                           )}
-                          <span className="member-name-text">{row.name}</span>
-                          <span className="member-sub-meta">
-                            {formatRoleShort(row.role)}
-                            {row.status === 'INATIVO' && (
-                              <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
-                                Inativo
-                              </span>
-                            )}
+                          <span className="member-cell-info">
+                            <span className="member-name-text">{row.name}</span>
+                            <span className="member-sub-meta">
+                              {formatRoleShort(row.role)}
+                              {row.status === 'INATIVO' && (
+                                <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
+                                  Inativo
+                                </span>
+                              )}
+                            </span>
                           </span>
                         </button>
                       </td>
+                      {isAllSeasons && (
+                        <td className="num mono">{row.seasonsCount}</td>
+                      )}
                       <td className="num">
                         <div className="bar-cell">
                           <span className="mono" style={{ fontWeight: 700, color: row.donations > 0 ? 'var(--gold-bright)' : 'var(--text-muted)' }}>
@@ -345,9 +427,12 @@ export function DonationsTab({
               </tbody>
               <tfoot id="donations-table-footer">
                 <tr>
-                  <td>
+                  <td className="sticky-col">
                     Total ({scoped.totals.totalMembers} {scoped.totals.totalMembers === 1 ? 'membro' : 'membros'})
                   </td>
+                  {isAllSeasons && (
+                    <td className="num mono">{seasons.length}</td>
+                  )}
                   <td className="num mono text-gold">{formatInt(scoped.totals.donations)}</td>
                   <td className="num mono">{formatInt(scoped.totals.received)}</td>
                   <td
@@ -370,14 +455,22 @@ export function DonationsTab({
           </div>
         )}
 
-        {differsFromClanTotal && selectedSeason && (
+        {differsFromClanTotal && clanRefTotals && (
           <div className="scope-note">
             Filtro global ativo: exibindo <strong>{formatInt(scoped.totals.donations)}</strong> doações
-            ({formatInt(scoped.totals.received)} recebidas). Total geral do clã na temporada{' '}
-            <strong>{selectedSeason.season}</strong>:{' '}
-            <strong>{formatInt(selectedSeason.total_donations)}</strong> doações /{' '}
-            <strong>{formatInt(selectedSeason.total_received)}</strong> recebidas (
-            <strong>{selectedSeason.active_donors}</strong> doadores ativos). Troque o filtro para{' '}
+            ({formatInt(scoped.totals.received)} recebidas). Total geral do clã{' '}
+            {isAllSeasons ? (
+              <>
+                nas <strong>{seasons.length}</strong> temporadas:{' '}
+              </>
+            ) : (
+              <>
+                na temporada <strong>{selectedSeason?.season}</strong>:{' '}
+              </>
+            )}
+            <strong>{formatInt(clanRefTotals.totalDonations)}</strong> doações /{' '}
+            <strong>{formatInt(clanRefTotals.totalReceived)}</strong> recebidas (
+            <strong>{clanRefTotals.activeDonors}</strong> doadores ativos). Troque o filtro para{' '}
             <strong>TODOS</strong> para incluir membros que já saíram.
           </div>
         )}

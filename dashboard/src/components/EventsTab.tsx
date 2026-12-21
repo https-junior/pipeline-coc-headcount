@@ -10,6 +10,7 @@ import {
   formatPct,
   formatRoleShort,
 } from '../utils/format';
+import { CapitalGoldIcon, PodiumBadge, WarStarIcon } from './CocIcons';
 import { KpiCard } from './KpiCard';
 
 interface EventsTabProps {
@@ -123,6 +124,7 @@ export function EventsTab({
   ];
 
   const isCombat = eventType === 'GUERRA' || eventType === 'LIGA';
+  const showPodium = sortDir === 'desc' && sortKey !== 'name';
 
   return (
     <div id="panel-events" role="tabpanel" aria-labelledby="tab-btn-events" className="tab-panel">
@@ -229,8 +231,9 @@ export function EventsTab({
                   value={formatDecimal(scoped.kpis.avgStarsPerAttack, 2)}
                   tone="gold"
                   sub={
-                    <span className="mono">
-                      {formatInt(scoped.kpis.totalStars)} estrelas totais
+                    <span className="mono coc-inline-metric">
+                      <WarStarIcon size={11} />
+                      <span>{formatInt(scoped.kpis.totalStars)} estrelas totais</span>
                     </span>
                   }
                 />
@@ -385,79 +388,108 @@ export function EventsTab({
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedRows.map((row) => (
-                      <tr
-                        key={row.tag}
-                        className="clickable"
-                        onClick={() => onSelectMember(row.tag)}
-                      >
-                        <td>
-                          <button
-                            type="button"
-                            className="member-cell-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectMember(row.tag);
-                            }}
-                          >
-                            <span className="member-name-text">{row.name}</span>
-                            <span className="member-sub-meta">
-                              {formatRoleShort(row.role)}
-                              {row.status === 'INATIVO' && (
-                                <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
-                                  Inativo
+                    {sortedRows.map((row, idx) => {
+                      const hasPositiveMetric =
+                        eventType === 'CAPITAL'
+                          ? row.capitalGold > 0
+                          : eventType === 'JOGOS_CLA'
+                            ? row.clanGamesPoints > 0
+                            : row.attacks > 0;
+                      const podiumRank =
+                        showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
+                      return (
+                        <tr
+                          key={row.tag}
+                          className={`clickable${podiumRank === 1 ? ' is-podium-1' : ''}`}
+                          onClick={() => onSelectMember(row.tag)}
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              className="member-cell-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectMember(row.tag);
+                              }}
+                            >
+                              {showPodium && (
+                                <span className="table-rank-slot">
+                                  {podiumRank ? (
+                                    <PodiumBadge rank={podiumRank} size="sm" />
+                                  ) : (
+                                    <span className="table-rank-num">{idx + 1}</span>
+                                  )}
                                 </span>
                               )}
-                            </span>
-                          </button>
-                        </td>
-                        {selectedEventId === 'ALL' && (
-                          <td className="num mono">{row.participations}</td>
-                        )}
-                        <td className="num mono">
-                          {row.attacks}/{row.attackLimit}
-                        </td>
-                        <td className="num">
-                          <span
-                            className={`badge badge-mono badge-${
-                              (row.attackRatePct ?? 0) >= 100
-                                ? 'emerald'
-                                : (row.attackRatePct ?? 0) >= 50
-                                  ? 'amber'
-                                  : 'crimson'
-                            }`}
-                          >
-                            {formatPct(row.attackRatePct, 1)}
-                          </span>
-                        </td>
-                        {isCombat && (
-                          <>
-                            <td className="num">
-                              <span className="metric-stack" style={{ justifyContent: 'flex-end' }}>
-                                <strong className="mono text-gold">
-                                  {formatDecimal(row.avgStarsPerAttack, 2)}
-                                </strong>
-                                <span className="metric-sub">({row.stars}★)</span>
+                              <span className="member-name-text">{row.name}</span>
+                              <span className="member-sub-meta">
+                                {formatRoleShort(row.role)}
+                                {row.status === 'INATIVO' && (
+                                  <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
+                                    Inativo
+                                  </span>
+                                )}
                               </span>
-                            </td>
-                            <td className="num mono">
-                              {formatPct(row.avgDestructionPerAttack, 1)}
-                            </td>
-                          </>
-                        )}
-                        {eventType === 'CAPITAL' && (
-                          <>
-                            <td className="num mono text-gold" style={{ fontWeight: 700 }}>
-                              {formatInt(row.capitalGold)}
-                            </td>
-                            <td className="num mono">{formatInt(row.avgGoldPerAttack)}</td>
-                          </>
-                        )}
-                        {eventType === 'JOGOS_CLA' && (
-                          <td className="num mono text-gold">{formatInt(row.clanGamesPoints)}</td>
-                        )}
-                      </tr>
-                    ))}
+                            </button>
+                          </td>
+                          {selectedEventId === 'ALL' && (
+                            <td className="num mono">{row.participations}</td>
+                          )}
+                          <td className="num mono">
+                            {row.attacks}/{row.attackLimit}
+                          </td>
+                          <td className="num">
+                            <span
+                              className={`badge badge-mono badge-${
+                                (row.attackRatePct ?? 0) >= 100
+                                  ? 'emerald'
+                                  : (row.attackRatePct ?? 0) >= 50
+                                    ? 'amber'
+                                    : 'crimson'
+                              }`}
+                            >
+                              {formatPct(row.attackRatePct, 1)}
+                            </span>
+                          </td>
+                          {isCombat && (
+                            <>
+                              <td className="num">
+                                <span className="metric-stack" style={{ justifyContent: 'flex-end' }}>
+                                  <strong className="mono text-gold">
+                                    {formatDecimal(row.avgStarsPerAttack, 2)}
+                                  </strong>
+                                  <span className="metric-sub coc-inline-metric">
+                                    <span>({row.stars}</span>
+                                    <WarStarIcon size={11} />
+                                    <span>)</span>
+                                  </span>
+                                </span>
+                              </td>
+                              <td className="num mono">
+                                {formatPct(row.avgDestructionPerAttack, 1)}
+                              </td>
+                            </>
+                          )}
+                          {eventType === 'CAPITAL' && (
+                            <>
+                              <td className="num">
+                                <span
+                                  className="coc-inline-metric coc-inline-metric-end mono text-gold"
+                                  style={{ fontWeight: 700 }}
+                                >
+                                  <CapitalGoldIcon size={12} />
+                                  <span>{formatInt(row.capitalGold)}</span>
+                                </span>
+                              </td>
+                              <td className="num mono">{formatInt(row.avgGoldPerAttack)}</td>
+                            </>
+                          )}
+                          {eventType === 'JOGOS_CLA' && (
+                            <td className="num mono text-gold">{formatInt(row.clanGamesPoints)}</td>
+                          )}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

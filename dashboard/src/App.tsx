@@ -267,6 +267,19 @@ export function App() {
             </span>
             <span>Atualização diária automática</span>
           </div>
+          <p className="footer-disclaimer" id="supercell-fan-content-notice">
+            Este conteúdo não é afiliado, endossado, patrocinado ou aprovado especificamente pela
+            Supercell, e a Supercell não se responsabiliza por ele. Saiba mais na{' '}
+            <a
+              href="https://supercell.com/en/fan-content-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="footer-disclaimer-link"
+            >
+              Supercell Fan Content Policy
+            </a>
+            .
+          </p>
         </div>
       </footer>
 

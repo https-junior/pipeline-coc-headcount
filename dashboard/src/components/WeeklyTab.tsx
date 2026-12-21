@@ -12,6 +12,7 @@ import {
   formatShortDateBR,
   getScoreTier,
 } from '../utils/format';
+import { CapitalGoldIcon, WarStarIcon } from './CocIcons';
 
 interface WeeklyTabProps {
   weeklyMatrix: WeeklyRecord[];
@@ -142,7 +143,12 @@ export function WeeklyTab({
         <span className={`badge badge-mono badge-${tone}`}>
           {r.war_attacks}/{r.war_attacks_possible} ({formatPct(rate, 0)})
         </span>
-        {r.war_stars > 0 && <span className="metric-sub">{r.war_stars}★</span>}
+        {r.war_stars > 0 && (
+          <span className="metric-sub coc-inline-metric">
+            <span>{r.war_stars}</span>
+            <WarStarIcon size={11} />
+          </span>
+        )}
         {r.wars_rostered > 1 && <span className="metric-sub">{r.wars_rostered}g</span>}
       </span>
     );
@@ -159,7 +165,12 @@ export function WeeklyTab({
         <span className={`badge badge-mono badge-${tone}`}>
           {r.cwl_attacks}/{r.cwl_attacks_possible} ({formatPct(rate, 0)})
         </span>
-        {r.cwl_stars > 0 && <span className="metric-sub">{r.cwl_stars}★</span>}
+        {r.cwl_stars > 0 && (
+          <span className="metric-sub coc-inline-metric">
+            <span>{r.cwl_stars}</span>
+            <WarStarIcon size={11} />
+          </span>
+        )}
       </span>
     );
   }
@@ -175,7 +186,10 @@ export function WeeklyTab({
         <span className={`badge badge-mono badge-${tone}`}>
           {r.capital_attacks}/{r.capital_attacks_possible}
         </span>
-        <span className="metric-sub">{formatCompactNumber(r.capital_gold)}</span>
+        <span className="metric-sub coc-inline-metric">
+          <CapitalGoldIcon size={11} />
+          <span>{formatCompactNumber(r.capital_gold)}</span>
+        </span>
       </span>
     );
   }

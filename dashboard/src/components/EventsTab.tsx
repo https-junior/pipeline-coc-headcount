@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { CompetitiveEventType, DedupTotals, EventRecord, GlobalFilters, Member } from '../types/dashboard';
 import { buildScopedEvents } from '../utils/analytics';
 import {
@@ -37,6 +38,7 @@ export function EventsTab({
   filters,
   onSelectMember,
 }: EventsTabProps) {
+  const { toolbarRef, isStuck } = useStickyToolbar<HTMLDivElement>();
   const [eventType, setEventType] = useState<CompetitiveEventType>('GUERRA');
   const [selectedEventId, setSelectedEventId] = useState<string>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('attacks');
@@ -124,7 +126,10 @@ export function EventsTab({
 
   return (
     <div id="panel-events" role="tabpanel" aria-labelledby="tab-btn-events" className="tab-panel">
-      <div className="panel">
+      <div
+        ref={toolbarRef}
+        className={`panel tab-toolbar-panel${isStuck ? ' is-stuck' : ''}`}
+      >
         <div className="tab-toolbar">
           <div className="pill-tabs" role="group" aria-label="Tipo de evento">
             {typeOptions.map((opt) => (
@@ -154,7 +159,7 @@ export function EventsTab({
                 onChange={(e) => setSelectedEventId(e.target.value)}
               >
                 <option value="ALL">
-                  Todos os eventos ({scoped.eventOptions.length} consolidados)
+                  Todos os eventos ({scoped.eventOptions.length})
                 </option>
                 {scoped.eventOptions.map((opt) => (
                   <option key={opt.eventId} value={opt.eventId}>
@@ -175,10 +180,8 @@ export function EventsTab({
             </div>
             <h3>Sem eventos de Jogos do Clã registrados ainda</h3>
             <p>
-              Os deltas de Jogos do Clã são contabilizados automaticamente a partir da 2ª coleta
-              enriquecida com variação positiva em <code className="mono">PONTOS_JOGOS_CLA</code>.
-              Assim que os próximos Jogos do Clã começarem, esta visão será preenchida sem nenhuma
-              alteração manual.
+              A pontuação dos Jogos do Clã é contabilizada automaticamente assim que o próximo evento
+              começar e os membros pontuarem. Esta aba será preenchida automaticamente.
             </p>
           </div>
         </div>
@@ -187,7 +190,7 @@ export function EventsTab({
           <div className="kpi-grid kpi-grid-4">
             <KpiCard
               id="kpi-ev-count"
-              label={selectedEventId === 'ALL' ? 'Eventos / Participantes' : 'Participantes (Escopo)'}
+              label={selectedEventId === 'ALL' ? 'Eventos / Participantes' : 'Participantes'}
               value={
                 selectedEventId === 'ALL'
                   ? `${scoped.kpis.eventsCount} • ${scoped.kpis.participantsCount}`
@@ -196,7 +199,7 @@ export function EventsTab({
               sub={
                 selectedOption
                   ? `Semana ${selectedOption.weekIso}`
-                  : 'Registros deduplicados no filtro atual'
+                  : 'Participantes únicos no período'
               }
             />
 
@@ -245,7 +248,7 @@ export function EventsTab({
                   label="Ouro Total da Capital"
                   value={formatInt(scoped.kpis.totalCapitalGold)}
                   tone="gold"
-                  sub="Soma deduplicada no escopo"
+                  sub="Total no período filtrado"
                 />
                 <KpiCard
                   id="kpi-ev-gold-avg"
@@ -282,7 +285,7 @@ export function EventsTab({
                 <p>Nenhum participante corresponde aos filtros aplicados.</p>
               </div>
             ) : (
-              <div className="table-scroll">
+              <div className="table-scroll sticky-table-wrap">
                 <table className="data-table" id="events-table">
                   <thead>
                     <tr>

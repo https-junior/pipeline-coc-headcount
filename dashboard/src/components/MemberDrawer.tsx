@@ -246,7 +246,7 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                         {formatEventLabel(ev.event_type, ev.event_id, ev.start_date, ev.end_date)}
                       </div>
                       <div className="mono" style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
-                        {ev.week_iso} • {ev.source_id}
+                        {ev.week_iso}
                       </div>
                     </div>
                     <div className="mono" style={{ textAlign: 'right' }}>

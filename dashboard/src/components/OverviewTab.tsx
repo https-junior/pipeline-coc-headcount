@@ -68,6 +68,38 @@ export function OverviewTab({
 
   const visibleAttention = showAllAttention ? attentionList : attentionList.slice(0, 8);
   const dt = summary.dedup_totals;
+  const eventItems = useMemo(() => {
+    const items = [
+      {
+        key: 'wars',
+        count: dt.war_events_count,
+        label: dt.war_events_count === 1 ? 'Guerra' : 'Guerras',
+        metric: `${formatInt(dt.war_attacks)} atq`,
+      },
+      {
+        key: 'cwl',
+        count: dt.cwl_seasons_count,
+        label: dt.cwl_seasons_count === 1 ? 'Liga' : 'Ligas',
+        metric: `${formatInt(dt.cwl_attacks)} atq`,
+      },
+      {
+        key: 'capital',
+        count: dt.capital_raids_count,
+        label: 'Capital',
+        metric: `${formatInt(dt.capital_attacks)} atq`,
+      },
+    ];
+    if (dt.clan_games_events_count > 0) {
+      items.push({
+        key: 'clan_games',
+        count: dt.clan_games_events_count,
+        label: dt.clan_games_events_count === 1 ? 'Jogo' : 'Jogos',
+        metric: `${formatInt(dt.clan_games_points_delta)} pts`,
+      });
+    }
+    return items;
+  }, [dt]);
+  const hasClanGames = dt.clan_games_events_count > 0;
   const displayedHealth = isFilteredFromDefault
     ? filteredAvgHealth
     : summary.avg_health_score_active;
@@ -112,7 +144,7 @@ export function OverviewTab({
 
         <KpiCard
           id="kpi-latest-consolidated"
-          label="Ativos (Última Semana Consol.)"
+          label="Ativos na Última Semana"
           value={formatPct(summary.pct_active_latest_consolidated_week)}
           tone={summary.pct_active_latest_consolidated_week >= 70 ? 'emerald' : 'gold'}
           sub={
@@ -138,19 +170,21 @@ export function OverviewTab({
           }
         />
 
-        <KpiCard
-          id="kpi-events-summary"
-          label="Eventos Consolidados"
-          value={`${dt.war_events_count}G • ${dt.cwl_seasons_count}L • ${dt.capital_raids_count}R`}
-          compact
-          sub={
-            <>
-              <span className="mono">{formatInt(dt.war_attacks)}</span> atq guerra •{' '}
-              <span className="mono">{formatInt(dt.cwl_attacks)}</span> CWL •{' '}
-              <span className="mono">{formatInt(dt.capital_attacks)}</span> capital
-            </>
-          }
-        />
+        <article className="kpi-card kpi-card-events" id="kpi-events-summary">
+          <div className="kpi-top">
+            <span className="kpi-label">Eventos Realizados</span>
+          </div>
+          <div className={`events-kpi-grid ${hasClanGames ? 'is-four' : 'is-three'}`}>
+            {eventItems.map((item) => (
+              <div key={item.key} className="events-kpi-item">
+                <span className="events-kpi-title">
+                  <strong className="mono">{formatInt(item.count)}</strong> {item.label}
+                </span>
+                <span className="events-kpi-metric mono">{item.metric}</span>
+              </div>
+            ))}
+          </div>
+        </article>
       </div>
 
       <div className="grid-2">
@@ -171,7 +205,7 @@ export function OverviewTab({
                 Top 5 Health Score
               </h2>
               <p className="panel-subtitle">
-                Maiores scores ponderados por recência no filtro atual
+                Maiores notas entre os membros filtrados
               </p>
             </div>
           </div>

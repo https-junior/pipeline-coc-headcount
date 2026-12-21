@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { DonationSeason, EventRecord, GlobalFilters, Member } from '../types/dashboard';
 import { buildScopedDonationRows } from '../utils/analytics';
 import {
@@ -32,6 +33,7 @@ export function DonationsTab({
   filters,
   onSelectMember,
 }: DonationsTabProps) {
+  const { toolbarRef, isStuck } = useStickyToolbar<HTMLDivElement>();
   const defaultSeason = useMemo(
     () => seasons.find((s) => s.is_current)?.season ?? seasons[seasons.length - 1]?.season ?? '',
     [seasons],
@@ -104,7 +106,10 @@ export function DonationsTab({
 
   return (
     <div id="panel-donations" role="tabpanel" aria-labelledby="tab-btn-donations" className="tab-panel">
-      <div className="panel">
+      <div
+        ref={toolbarRef}
+        className={`panel tab-toolbar-panel${isStuck ? ' is-stuck' : ''}`}
+      >
         <div className="tab-toolbar">
           <div className="toolbar-group">
             <label htmlFor="donation-season-select" className="toolbar-label">
@@ -138,23 +143,23 @@ export function DonationsTab({
       <div className="kpi-grid kpi-grid-4">
         <KpiCard
           id="kpi-don-total"
-          label="Total Doações (Escopo)"
+          label="Total de Doações"
           value={formatInt(scoped.totals.donations)}
           tone="gold"
           sub={
             differsFromClanTotal && selectedSeason
               ? `Total geral do clã: ${formatInt(selectedSeason.total_donations)}`
-              : 'Mesmo escopo da tabela abaixo'
+              : 'Conforme filtros aplicados'
           }
         />
         <KpiCard
           id="kpi-don-received"
-          label="Total Recebidas (Escopo)"
+          label="Total Recebidas"
           value={formatInt(scoped.totals.received)}
           sub={
             differsFromClanTotal && selectedSeason
               ? `Total geral do clã: ${formatInt(selectedSeason.total_received)}`
-              : 'Mesmo escopo da tabela abaixo'
+              : 'Conforme filtros aplicados'
           }
         />
         <KpiCard
@@ -196,7 +201,7 @@ export function DonationsTab({
               Ranking da Temporada {selectedSeason ? selectedSeason.season : ''}
             </h2>
             <p className="panel-subtitle">
-              KPI cards, linhas e rodapé totalizador utilizam exatamente o mesmo escopo filtrado
+              Totais calculados conforme os filtros ativos
             </p>
           </div>
         </div>
@@ -206,7 +211,7 @@ export function DonationsTab({
             <p>Nenhum registro de doação encontrado para os filtros aplicados.</p>
           </div>
         ) : (
-          <div className="table-scroll" style={{ marginTop: 14 }}>
+          <div className="table-scroll sticky-table-wrap" style={{ marginTop: 14 }}>
             <table className="data-table" id="donations-table">
               <thead>
                 <tr>

@@ -78,6 +78,10 @@ def test_run_pipeline_revoga_chave_em_sucesso(sample_clan_payload, sample_player
         captured_datasets["ds"] = datasets
         return {"DADOS": True, "SNAPSHOTS_ENRIQUECIDOS": True, "CLA_META_RAW": True}
 
+    def fake_model(*args, **kwargs):
+        captured_datasets["model_called"] = True
+        return {"rows": {"DIM_MEMBROS": 3}}
+
     res = run_pipeline(
         _make_config(),
         now_dt=datetime(2026, 12, 21, 22, 17, 0, tzinfo=timezone.utc),
@@ -85,9 +89,14 @@ def test_run_pipeline_revoga_chave_em_sucesso(sample_clan_payload, sample_player
         revoke_fn=fake_revoke,
         coc_client_cls=FakeCoC,
         sheets_loader_fn=fake_loader,
+        modeling_fn=fake_model,
     )
 
-    assert res == {"DADOS": True, "SNAPSHOTS_ENRIQUECIDOS": True, "CLA_META_RAW": True}
+    assert res == {
+        "coleta": {"DADOS": True, "SNAPSHOTS_ENRIQUECIDOS": True, "CLA_META_RAW": True},
+        "modelagem": {"rows": {"DIM_MEMBROS": 3}},
+    }
+    assert captured_datasets["model_called"] is True
     assert revoke_calls == [(portal_session, "key-1")]
     assert portal_session.closed is True
     assert len(captured_datasets["ds"].dados) == 3
@@ -181,3 +190,143 @@ def test_coc_client_get_players_tolera_falha_individual():
     assert perfis["#AAA111"] == {"tag": "#AAA111", "warStars": 500}
     assert perfis["#BBB222"] is None
     assert perfis["#CCC333"] is None
+
+
+def test_run_pipeline_only_model_nao_chama_auth_nem_api():
+    def fail_auth(*args, **kwargs):
+        raise AssertionError("auth_fn não deve ser chamada em modo --only-model")
+
+    called = {}
+
+    def fake_model(cfg, **kwargs):
+        called["kwargs"] = kwargs
+        return {"rows": {"DIM_MEMBROS": 10}}
+
+    res = run_pipeline(
+        _make_config(),
+        only_model=True,
+        auth_fn=fail_auth,
+        modeling_fn=fake_model,
+        write_sheets=False,
+        write_json=True,
+        dashboard_path="custom.json",
+    )
+    assert res == {"coleta": None, "modelagem": {"rows": {"DIM_MEMBROS": 10}}}
+    assert called["kwargs"]["write_sheets"] is False
+    assert called["kwargs"]["write_json"] is True
+    assert called["kwargs"]["dashboard_path"] == "custom.json"
+
+
+def test_run_pipeline_skip_model_e_revogacao_em_erro_de_modelagem(sample_clan_payload):
+    portal_session = DummySession()
+    revoke_calls = []
+
+    class FakeCoC:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def get_clan(self):
+            return sample_clan_payload
+
+        def get_current_war(self):
+            return {"state": "notInWar"}
+
+        def get_league_group(self):
+            return None
+
+        def get_cwl_wars(self, grupo):
+            return []
+
+        def get_capital_raid_seasons(self, limit=1):
+            return None
+
+        def get_players(self, tags):
+            return {}
+
+    def fake_auth(*args, **kwargs):
+        return ChaveTemporaria(token="tok-3", key_id="key-3", session=portal_session)
+
+    def fake_revoke(session, key_id, **kwargs):
+        revoke_calls.append((session, key_id))
+        return True
+
+    def fake_loader(datasets, **kwargs):
+        return {"DADOS": True}
+
+    def fail_model(*args, **kwargs):
+        raise RuntimeError("Falha na modelagem")
+
+    # skip_model=True não chama modeling_fn
+    res = run_pipeline(
+        _make_config(),
+        auth_fn=fake_auth,
+        revoke_fn=fake_revoke,
+        coc_client_cls=FakeCoC,
+        sheets_loader_fn=fake_loader,
+        modeling_fn=fail_model,
+        skip_model=True,
+    )
+    assert res == {"coleta": {"DADOS": True}, "modelagem": None}
+    assert revoke_calls == [(portal_session, "key-3")]
+
+    # Erro na modelagem ainda revoga a chave no finally
+    revoke_calls.clear()
+    portal_session.closed = False
+    with pytest.raises(RuntimeError, match="Falha na modelagem"):
+        run_pipeline(
+            _make_config(),
+            auth_fn=fake_auth,
+            revoke_fn=fake_revoke,
+            coc_client_cls=FakeCoC,
+            sheets_loader_fn=fake_loader,
+            modeling_fn=fail_model,
+        )
+    assert revoke_calls == [(portal_session, "key-3")]
+    assert portal_session.closed is True
+
+
+def test_run_modeling_end_to_end_com_fake_gspread(sample_clan_payload, sample_players_payload, tmp_path):
+    from src.config import ABA_DADOS, ABA_DIM_MEMBROS, DADOS_COLUMNS
+    from src.pipeline import run_modeling
+    from src.sheets_loader import carregar_datasets_no_sheets
+    from src.transformer import transformar_tudo
+    from tests.conftest import FakeGspreadClient, FakeSpreadsheet, FakeWorksheet
+
+    datasets = transformar_tudo(
+        dados_cla=sample_clan_payload,
+        dados_guerra={"state": "notInWar"},
+        dados_liga_grupo=None,
+        guerras_cwl=[],
+        dados_capital=None,
+        perfis_jogadores=sample_players_payload,
+        clan_tag="#2C8UR0G0L",
+        data_coleta_dt=datetime(2026, 12, 21, 22, 17, 0, tzinfo=timezone.utc),
+    )
+    ws_dados = FakeWorksheet(ABA_DADOS, rows=[list(DADOS_COLUMNS)], sheet_id=0)
+    spreadsheet = FakeSpreadsheet(
+        {ABA_DADOS: ws_dados},
+        basic_filters={ABA_DADOS: {"range": {"endColumnIndex": 17, "endRowIndex": 151}}},
+    )
+    gc = FakeGspreadClient({"SHEET_ID": spreadsheet})
+    carregar_datasets_no_sheets(datasets, spreadsheet_id="SHEET_ID", gc=gc)
+
+    json_out = tmp_path / "dashboard.json"
+    res = run_modeling(
+        _make_config(),
+        now_dt=datetime(2026, 12, 21, 22, 30, 0, tzinfo=timezone.utc),
+        gc=gc,
+        write_sheets=True,
+        write_json=True,
+        dashboard_path=str(json_out),
+    )
+    assert res["rows"]["DIM_MEMBROS"] == 3
+    assert res["sheets"]["filtro_dados_limpo"] is True
+    assert ABA_DIM_MEMBROS in spreadsheet.worksheets
+    assert json_out.is_file()
+

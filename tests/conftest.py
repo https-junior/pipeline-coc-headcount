@@ -211,10 +211,14 @@ def sample_players_payload() -> dict[str, dict[str, Any] | None]:
 class FakeWorksheet:
     """Fake em memória de gspread.Worksheet que registra tipos exatos e value_input_option."""
 
-    def __init__(self, title: str, rows: list[list[Any]] | None = None) -> None:
+    def __init__(self, title: str, rows: list[list[Any]] | None = None, sheet_id: int = 0) -> None:
         self.title = title
+        self.id = sheet_id
         self.rows: list[list[Any]] = deepcopy(rows) if rows else []
         self.append_calls: list[tuple[list[list[Any]], str | None]] = []
+        self.update_calls: list[tuple[list[list[Any]], str | None, str | None]] = []
+        self.clear_calls: int = 0
+        self.resize_calls: list[tuple[int | None, int | None]] = []
 
     def row_values(self, row: int) -> list[str]:
         idx = row - 1
@@ -236,11 +240,39 @@ class FakeWorksheet:
         self.append_calls.append((deepcopy(values), value_input_option))
         self.rows.extend(deepcopy(values))
 
+    def get_all_values(self, value_render_option: str | None = None) -> list[list[Any]]:
+        return deepcopy(self.rows)
+
+    def clear(self) -> None:
+        self.clear_calls += 1
+        self.rows = []
+
+    def resize(self, rows: int | None = None, cols: int | None = None) -> None:
+        self.resize_calls.append((rows, cols))
+
+    def update(
+        self,
+        values: list[list[Any]],
+        range_name: str | None = None,
+        value_input_option: str | None = None,
+    ) -> None:
+        self.update_calls.append((deepcopy(values), range_name, value_input_option))
+        self.rows = deepcopy(values)
+
 
 class FakeSpreadsheet:
-    def __init__(self, worksheets: dict[str, FakeWorksheet] | None = None) -> None:
+    def __init__(
+        self,
+        worksheets: dict[str, FakeWorksheet] | None = None,
+        basic_filters: dict[str, dict[str, Any]] | None = None,
+    ) -> None:
         self.worksheets: dict[str, FakeWorksheet] = dict(worksheets or {})
+        for idx, ws in enumerate(self.worksheets.values()):
+            if ws.id == 0 and idx > 0:
+                ws.id = idx
+        self.basic_filters: dict[str, dict[str, Any]] = dict(basic_filters or {})
         self.added_titles: list[tuple[str, int, int]] = []
+        self.batch_update_calls: list[dict[str, Any]] = []
 
     def worksheet(self, title: str) -> FakeWorksheet:
         if title not in self.worksheets:
@@ -248,10 +280,31 @@ class FakeSpreadsheet:
         return self.worksheets[title]
 
     def add_worksheet(self, title: str, rows: int, cols: int) -> FakeWorksheet:
-        ws = FakeWorksheet(title)
+        ws = FakeWorksheet(title, sheet_id=len(self.worksheets) + 1)
         self.worksheets[title] = ws
         self.added_titles.append((title, rows, cols))
         return ws
+
+    def fetch_sheet_metadata(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        sheets_meta: list[dict[str, Any]] = []
+        for title, ws in self.worksheets.items():
+            entry: dict[str, Any] = {
+                "properties": {"sheetId": ws.id, "title": title}
+            }
+            if title in self.basic_filters:
+                entry["basicFilter"] = deepcopy(self.basic_filters[title])
+            sheets_meta.append(entry)
+        return {"sheets": sheets_meta}
+
+    def batch_update(self, body: dict[str, Any]) -> dict[str, Any]:
+        self.batch_update_calls.append(deepcopy(body))
+        for req in body.get("requests") or []:
+            if "clearBasicFilter" in req:
+                target_id = req["clearBasicFilter"].get("sheetId")
+                for title, ws in self.worksheets.items():
+                    if ws.id == target_id:
+                        self.basic_filters.pop(title, None)
+        return {}
 
 
 class FakeGspreadClient:

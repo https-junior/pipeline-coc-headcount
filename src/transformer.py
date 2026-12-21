@@ -492,6 +492,8 @@ def dataframe_to_rows(
                 linha_convertida.append("" if is_missing else int(value))
             elif tipo == "float":
                 linha_convertida.append(0.0 if is_missing else float(value))
+            elif tipo == "nullable_float":
+                linha_convertida.append("" if is_missing else float(value))
             elif tipo == "str":
                 linha_convertida.append("" if is_missing else str(value))
             else:

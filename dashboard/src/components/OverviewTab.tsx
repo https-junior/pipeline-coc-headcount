@@ -1,0 +1,281 @@
+import { AlertTriangle, Award, ChevronRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { ClanSummary, GlobalFilters, HistoryPoint, Member, WeekMeta } from '../types/dashboard';
+import { formatDecimal, formatInt, formatPct, formatRoleShort, getScoreTier } from '../utils/format';
+import { HeadcountTurnoverChart } from './HeadcountTurnoverChart';
+import { KpiCard } from './KpiCard';
+import { WeeklyHealthChart } from './WeeklyHealthChart';
+
+interface OverviewTabProps {
+  summary: ClanSummary;
+  filteredMembers: Member[];
+  historySeries: HistoryPoint[];
+  weekMetas: WeekMeta[];
+  filters: GlobalFilters;
+  onSelectMember: (tag: string) => void;
+  onOpenFormula: () => void;
+}
+
+export function OverviewTab({
+  summary,
+  filteredMembers,
+  historySeries,
+  weekMetas,
+  filters,
+  onSelectMember,
+  onOpenFormula,
+}: OverviewTabProps) {
+  const [showAllAttention, setShowAllAttention] = useState(false);
+
+  const isFilteredFromDefault =
+    filters.status !== 'ATIVO' || filters.role !== 'ALL' || filters.search.trim().length > 0;
+
+  const filteredAvgHealth = useMemo(() => {
+    if (filteredMembers.length === 0) return 0;
+    const sum = filteredMembers.reduce((acc, m) => acc + m.health_score_current, 0);
+    return Math.round((sum / filteredMembers.length) * 10) / 10;
+  }, [filteredMembers]);
+
+  const consolidatedMeta = useMemo(
+    () => weekMetas.find((w) => w.weekIso === summary.latest_consolidated_week) ?? null,
+    [weekMetas, summary.latest_consolidated_week],
+  );
+
+  const top5 = useMemo(() => {
+    return [...filteredMembers]
+      .sort((a, b) => {
+        if (b.health_score_current !== a.health_score_current) {
+          return b.health_score_current - a.health_score_current;
+        }
+        return a.name.localeCompare(b.name, 'pt-BR');
+      })
+      .slice(0, 5);
+  }, [filteredMembers]);
+
+  const attentionList = useMemo(() => {
+    return [...filteredMembers]
+      .filter((m) => m.inactive_weeks_streak > 0)
+      .sort((a, b) => {
+        if (b.inactive_weeks_streak !== a.inactive_weeks_streak) {
+          return b.inactive_weeks_streak - a.inactive_weeks_streak;
+        }
+        if (a.health_score_current !== b.health_score_current) {
+          return a.health_score_current - b.health_score_current;
+        }
+        return a.name.localeCompare(b.name, 'pt-BR');
+      });
+  }, [filteredMembers]);
+
+  const visibleAttention = showAllAttention ? attentionList : attentionList.slice(0, 8);
+  const dt = summary.dedup_totals;
+  const displayedHealth = isFilteredFromDefault
+    ? filteredAvgHealth
+    : summary.avg_health_score_active;
+
+  return (
+    <div id="panel-overview" role="tabpanel" aria-labelledby="tab-btn-overview" className="tab-panel">
+      <div className="kpi-grid kpi-grid-5">
+        <KpiCard
+          id="kpi-avg-health"
+          label={isFilteredFromDefault ? 'Health Score Médio (Filtro)' : 'Health Score Médio (Ativos)'}
+          value={formatDecimal(displayedHealth)}
+          unit="/ 100"
+          tone={
+            displayedHealth >= 75
+              ? 'emerald'
+              : displayedHealth >= 50
+                ? 'gold'
+                : displayedHealth >= 25
+                  ? 'amber'
+                  : 'crimson'
+          }
+          sub={
+            isFilteredFromDefault
+              ? `Média geral dos ativos do clã: ${formatDecimal(summary.avg_health_score_active)}`
+              : `${summary.active_members_count} membros ativos avaliados`
+          }
+          onInfoClick={onOpenFormula}
+          infoLabel="Abrir fórmula do Clan Health Score"
+        />
+
+        <KpiCard
+          id="kpi-headcount"
+          label="Headcount Atual"
+          value={formatInt(summary.active_members_count)}
+          sub={
+            <>
+              <span className="mono">{summary.inactive_members_count}</span> inativos históricos •{' '}
+              <span className="mono">{summary.total_members_historical}</span> total
+            </>
+          }
+        />
+
+        <KpiCard
+          id="kpi-latest-consolidated"
+          label="Ativos (Última Semana Consol.)"
+          value={formatPct(summary.pct_active_latest_consolidated_week)}
+          tone={summary.pct_active_latest_consolidated_week >= 70 ? 'emerald' : 'gold'}
+          sub={
+            <span className="mono">
+              {summary.latest_consolidated_week}
+              {consolidatedMeta
+                ? ` • ${consolidatedMeta.activeMembersWeek}/${consolidatedMeta.totalMembersWeek} presentes`
+                : ''}
+            </span>
+          }
+        />
+
+        <KpiCard
+          id="kpi-current-donations"
+          label="Doações Temporada Atual"
+          value={formatInt(summary.current_donation_season_total)}
+          tone="gold"
+          sub={
+            <>
+              Temporada <span className="mono">{summary.current_donation_season}</span> • Recebidas:{' '}
+              <span className="mono">{formatInt(summary.current_donation_season_received)}</span>
+            </>
+          }
+        />
+
+        <KpiCard
+          id="kpi-events-summary"
+          label="Eventos Consolidados"
+          value={`${dt.war_events_count}G • ${dt.cwl_seasons_count}L • ${dt.capital_raids_count}R`}
+          compact
+          sub={
+            <>
+              <span className="mono">{formatInt(dt.war_attacks)}</span> atq guerra •{' '}
+              <span className="mono">{formatInt(dt.cwl_attacks)}</span> CWL •{' '}
+              <span className="mono">{formatInt(dt.capital_attacks)}</span> capital
+            </>
+          }
+        />
+      </div>
+
+      <div className="grid-2">
+        <WeeklyHealthChart weeks={weekMetas} />
+        <HeadcountTurnoverChart historySeries={historySeries} weekMetas={weekMetas} />
+      </div>
+
+      <div className="grid-2">
+        <section className="panel" id="block-top-5" aria-labelledby="top-5-heading">
+          <div className="panel-header">
+            <div>
+              <h2 id="top-5-heading" className="panel-title">
+                <Award size={16} className="text-gold" aria-hidden="true" />
+                Top 5 Health Score
+              </h2>
+              <p className="panel-subtitle">
+                Maiores scores ponderados por recência no filtro atual
+              </p>
+            </div>
+          </div>
+
+          {top5.length === 0 ? (
+            <div className="panel-body empty-state">
+              <p>Nenhum membro corresponde aos filtros selecionados.</p>
+            </div>
+          ) : (
+            <div className="rank-list">
+              {top5.map((m, idx) => (
+                <button
+                  key={m.tag}
+                  id={`top5-member-${idx + 1}`}
+                  type="button"
+                  className="rank-item"
+                  onClick={() => onSelectMember(m.tag)}
+                >
+                  <div className="rank-left">
+                    <span className={`rank-pos pos-${idx + 1}`}>{idx + 1}</span>
+                    <div className="rank-info">
+                      <div className="rank-name">{m.name}</div>
+                      <div className="rank-meta">
+                        {formatRoleShort(m.role)}
+                        {m.town_hall_level !== null ? ` • CV ${m.town_hall_level}` : ''}
+                        {' • '}
+                        <span className="mono">{m.days_in_clan_total}d</span> no clã
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rank-right">
+                    <span className={`score-pill score-${getScoreTier(m.health_score_current)}`}>
+                      {formatDecimal(m.health_score_current)}
+                    </span>
+                    <ChevronRight size={15} color="var(--text-muted)" aria-hidden="true" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="panel" id="block-attention" aria-labelledby="attention-heading">
+          <div className="panel-header">
+            <div>
+              <h2 id="attention-heading" className="panel-title">
+                <AlertTriangle size={16} className="text-crimson" aria-hidden="true" />
+                Lista de Atenção ({attentionList.length})
+              </h2>
+              <p className="panel-subtitle">
+                Baseada apenas em semanas consolidadas sem contribuição real (guerra, CWL, capital ou
+                doação ≥ {summary.health_score_config.limiar_ativo_doacao_semanal})
+              </p>
+            </div>
+          </div>
+
+          {attentionList.length === 0 ? (
+            <div className="panel-body empty-state">
+              <p>Nenhum membro em sequência de inatividade neste filtro.</p>
+            </div>
+          ) : (
+            <div className="rank-list">
+              {visibleAttention.map((m) => (
+                <button
+                  key={m.tag}
+                  type="button"
+                  className="rank-item"
+                  onClick={() => onSelectMember(m.tag)}
+                >
+                  <div className="rank-left">
+                    <span className="rank-pos alert">{m.inactive_weeks_streak}</span>
+                    <div className="rank-info">
+                      <div className="rank-name">{m.name}</div>
+                      <div className="rank-meta">
+                        <span className="mono">{m.inactive_weeks_streak}</span>{' '}
+                        {m.inactive_weeks_streak === 1 ? 'semana sem contribuir' : 'semanas sem contribuir'}
+                        {' • '}
+                        {formatRoleShort(m.role)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rank-right">
+                    <span className={`score-pill score-${getScoreTier(m.health_score_current)}`}>
+                      {formatDecimal(m.health_score_current)}
+                    </span>
+                    <ChevronRight size={15} color="var(--text-muted)" aria-hidden="true" />
+                  </div>
+                </button>
+              ))}
+
+              {attentionList.length > 8 && (
+                <div className="rank-list-footer">
+                  <button
+                    type="button"
+                    id="btn-toggle-all-attention"
+                    className="btn-ghost"
+                    onClick={() => setShowAllAttention((prev) => !prev)}
+                  >
+                    {showAllAttention
+                      ? 'Mostrar menos'
+                      : `Ver todos (${attentionList.length})`}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

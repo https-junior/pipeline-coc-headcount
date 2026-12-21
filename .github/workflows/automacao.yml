@@ -18,7 +18,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: pipeline-diario-coc
@@ -28,6 +28,10 @@ jobs:
   rodar-etl:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      commit_sha: ${{ steps.publish_json.outputs.commit_sha }}
 
     steps:
       - name: Baixar o código do repositório
@@ -58,6 +62,7 @@ jobs:
           fi
 
       - name: Publicar docs/data/dashboard.json se houver mudanças
+        id: publish_json
         run: |
           if [ -f docs/data/dashboard.json ]; then
             if ! git diff --quiet -- docs/data/dashboard.json || [ -n "$(git ls-files --others --exclude-standard docs/data/dashboard.json)" ]; then
@@ -70,3 +75,16 @@ jobs:
               echo "Sem alterações em docs/data/dashboard.json."
             fi
           fi
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy-pages:
+    needs: rodar-etl
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: ${{ needs.rodar-etl.outputs.commit_sha }}
+

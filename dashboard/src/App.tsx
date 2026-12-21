@@ -103,7 +103,7 @@ export function App() {
     if (!dockEl) return;
 
     const updateHeight = () => {
-      const h = Math.ceil(dockEl.getBoundingClientRect().height);
+      const h = Math.floor(dockEl.getBoundingClientRect().height);
       if (h > 0) {
         document.documentElement.style.setProperty('--sticky-dock-height', `${h}px`);
       }
@@ -263,12 +263,9 @@ export function App() {
         <div className="container">
           <div className="footer-inner">
             <span>
-              {cs.clan_name} (<span className="mono">{cs.clan_tag}</span>) • Dashboard público
-              estático <span className="mono">v{data.schema_version}</span>
+              {cs.clan_name} (<span className="mono">{cs.clan_tag}</span>) • Dashboard público (<span className="mono">v{data.schema_version}</span>)
             </span>
-            <span>
-              Dados coletados diariamente via GitHub Actions • Sem exposição de credenciais
-            </span>
+            <span>Atualização diária automática</span>
           </div>
         </div>
       </footer>

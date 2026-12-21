@@ -1,5 +1,6 @@
 import { ArrowLeftRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
 import { formatDecimal, formatInt, formatShortDateBR, getScoreTier } from '../utils/format';
 
@@ -36,6 +37,7 @@ export function HeatmapTab({
   hidePartialWeeks,
   onSelectMember,
 }: HeatmapTabProps) {
+  const { toolbarRef, isStuck } = useStickyToolbar<HTMLDivElement>();
   const [windowSize, setWindowSize] = useState<WindowSize>(8);
   const [newestFirst, setNewestFirst] = useState(true);
   const [colorMode, setColorMode] = useState<ColorMode>('score');
@@ -95,7 +97,10 @@ export function HeatmapTab({
   return (
     <div id="panel-heatmap" role="tabpanel" aria-labelledby="tab-btn-heatmap" className="tab-panel">
       <div className="panel">
-        <div className="tab-toolbar">
+        <div
+          ref={toolbarRef}
+          className={`tab-toolbar tab-toolbar-sticky${isStuck ? ' is-stuck' : ''}`}
+        >
           <div className="toolbar-group">
             <div className="segmented" role="group" aria-label="Janela de semanas">
               <button

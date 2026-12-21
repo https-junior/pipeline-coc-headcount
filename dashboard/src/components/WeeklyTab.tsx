@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { GlobalFilters, Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
 import { matchesGlobalFilterForRow } from '../utils/analytics';
 import {
@@ -32,6 +33,7 @@ export function WeeklyTab({
   filters,
   onSelectMember,
 }: WeeklyTabProps) {
+  const { toolbarRef, isStuck } = useStickyToolbar<HTMLDivElement>();
   const [selectedWeek, setSelectedWeek] = useState<string>(defaultWeekIso);
   const [activityFilter, setActivityFilter] = useState<ActivityQuickFilter>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('health_score');
@@ -181,7 +183,10 @@ export function WeeklyTab({
   return (
     <div id="panel-weekly" role="tabpanel" aria-labelledby="tab-btn-weekly" className="tab-panel">
       <div className="panel">
-        <div className="tab-toolbar">
+        <div
+          ref={toolbarRef}
+          className={`tab-toolbar tab-toolbar-sticky${isStuck ? ' is-stuck' : ''}`}
+        >
           <div className="toolbar-group">
             <label htmlFor="weekly-week-select" className="toolbar-label">
               Semana ISO
@@ -234,7 +239,7 @@ export function WeeklyTab({
         </div>
 
         {activeWeekMeta?.isPartial && (
-          <div style={{ padding: '0 16px 14px' }}>
+          <div className="weekly-banner-wrap">
             <div className="status-banner" id="weekly-partial-banner" role="status">
               <CalendarClock size={16} aria-hidden="true" />
               <span>
@@ -264,7 +269,7 @@ export function WeeklyTab({
           </div>
         ) : (
           <>
-            <div className="table-scroll desktop-only">
+            <div className="table-scroll sticky-table-wrap desktop-only">
               <table className="data-table" id="weekly-table">
                 <thead>
                   <tr>

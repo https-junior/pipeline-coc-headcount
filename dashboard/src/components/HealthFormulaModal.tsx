@@ -31,7 +31,7 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
     {
       name: 'Guerra Regular',
       weight: config.peso_guerra,
-      when: 'Quando escalado (exclui dia em preparation)',
+      when: 'Quando escalado (exclui dia de preparação)',
       formula: '70% aproveitamento de ataques + 30% estrelas (sobre 3 × possíveis)',
     },
     {
@@ -91,12 +91,10 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
 
         <div className="modal-body">
           <p style={{ margin: 0 }}>
-            O score semanal mede o engajamento real de cada jogador usando os pesos configurados em{' '}
-            <code className="mono">clan_summary.health_score_config</code> (soma base:{' '}
-            <strong className="mono text-gold">{totalWeights}</strong>). Quando um pilar não se
-            aplica na semana (ex.: sem CWL, não escalado em guerra ou guerra em{' '}
-            <code className="mono">preparation</code>), seu peso é redistribuído proporcionalmente
-            entre os pilares aplicáveis.
+            O score semanal mede o engajamento real de cada jogador usando os pesos configurados
+            para o clã (soma base: <strong className="mono text-gold">{totalWeights}</strong>). Quando
+            um pilar não se aplica na semana (ex.: sem CWL, não escalado em guerra ou guerra em
+            preparação), seu peso é redistribuído proporcionalmente entre os pilares aplicáveis.
           </p>
 
           <div className="formula-box">

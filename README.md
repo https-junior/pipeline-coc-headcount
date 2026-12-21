@@ -14,7 +14,9 @@ flowchart LR
     RAW --> AN["analytics.py (Backfill, Deduplicação, Health Score)"]
     AN --> MART["Google Sheets (Analíticas): DIM_MEMBROS, FATO_SEMANAL, FATO_EVENTOS, RESUMO_CLA"]
     AN --> EXP["dashboard_export.py"]
-    EXP --> JSON["docs/data/dashboard.json (GitHub Pages - Fase 3)"]
+    EXP --> JSON["docs/data/dashboard.json"]
+    JSON --> WEB["dashboard/ (Vite + React + TS)"]
+    WEB --> PAGES["GitHub Pages (Dashboard Público)"]
 ```
 
 ### Módulos em `src/`
@@ -176,9 +178,47 @@ No GitHub Actions (`.github/workflows/automacao.yml`), o disparo manual (`workfl
 
 ---
 
+## Dashboard Web Público (GitHub Pages)
+
+O dashboard público da Fase 3 vive em `dashboard/` (**Vite + React 19 + TypeScript + Vanilla CSS**, dark mode estilo Clash of Clans) e consome `docs/data/dashboard.json` via caminho relativo (`./data/dashboard.json`), funcionando tanto no subpath `/pipeline-coc-headcount/` do GitHub Pages quanto localmente.
+
+- **URL pública:** `https://https-junior.github.io/pipeline-coc-headcount/`
+- **Abas disponíveis:**
+  1. **Visão Geral & Clan Health Score:** KPIs consolidados, evolução semanal do Health Score/% de ativos, headcount/turnover (semanal e diário), Top 5 Health Score, Lista de Atenção (baseada apenas em ausência real de contribuição em semanas consolidadas) e modal dinâmico explicando a fórmula (`clan_summary.health_score_config`).
+  2. **Atividade Semanal:** pré-selecionada na última semana consolidada (`latest_consolidated_week`), com badge visual de *"Semana em andamento"* / *"Semana parcial"* quando `< 4` dias coletados, badges de Guerra, CWL, Capital, Doações e Health Score (1 linha por membro no desktop e cards no mobile).
+  3. **Histórico Semanal (Matriz):** heatmap cronológico com coluna `NOME` fixa (`sticky`), seletor de janela (8, 12 ou todas as semanas), inversão de ordem e alternância entre gradiente de Health Score e status `ATIVO`/`INATIVO`.
+  4. **Doações & Temporadas:** KPIs, ranking e rodapé totalizador estritamente reconciliados no mesmo escopo filtrado, com comparativo clicável entre temporadas.
+  5. **Guerras, CWL & Capital (Eventos):** visão deduplicada de `events[]` com filtro por tipo e evento específico (`event_id`), médias por ataque (estrelas, destruição e ouro na Capital) e estado vazio pronto para `JOGOS_CLA`.
+  - **Ficha do Jogador (Drawer):** acessível clicando em qualquer membro em qualquer aba, com CV, liga de troféus, escudo de guerra, permanência, gráfico semanal de Health Score, histórico de eventos e doações por temporada.
+
+### Execução local
+
+```bash
+cd dashboard
+npm install
+npm run dev      # servidor de desenvolvimento em http://127.0.0.1:5173
+# ou build e preview de produção:
+npm run build
+npm run preview  # http://127.0.0.1:4173
+```
+
+### Ativação do GitHub Pages (passo único)
+
+No repositório no GitHub, acesse:
+**`Settings` → `Pages` → `Build and deployment` → `Source: GitHub Actions`**
+
+### Como funciona o deploy automático
+
+- Como o commit diário de `docs/data/dashboard.json` em `.github/workflows/automacao.yml` usa `GITHUB_TOKEN` + `[skip ci]`, ele **não** dispara um workflow `on: push` separado.
+- Por isso, `automacao.yml` chama diretamente o workflow reutilizável `.github/workflows/deploy-pages.yml` no job `deploy-pages` (`needs: rodar-etl`), passando o `commit_sha` recém-publicado e com permissões restritas (`pages: write` e `id-token: write`, **sem** `secrets: inherit`).
+- Qualquer push na branch `main` alterando `dashboard/**`, `docs/data/dashboard.json` ou `.github/workflows/deploy-pages.yml` também dispara o deploy automaticamente.
+
+---
+
 ## Testes
 
 ```bash
 pip install -r requirements-dev.txt
 python3 -m pytest -v
 ```
+

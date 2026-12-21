@@ -1,0 +1,81 @@
+name: Deploy Dashboard GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'dashboard/**'
+      - 'docs/data/dashboard.json'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit SHA ou ref a ser publicado no GitHub Pages'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'dashboard/package-lock.json'
+
+      - name: Instalar dependências do frontend
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Typecheck e build de produção
+        working-directory: dashboard
+        run: npm run typecheck && npm run build
+
+      - name: Validar artefato e ausência de segredos
+        run: |
+          test -f dashboard/dist/index.html
+          test -f dashboard/dist/data/dashboard.json
+          test -f dashboard/dist/.nojekyll
+          test -f dashboard/dist/favicon.svg
+          if grep -rnE "private_key|BEGIN PRIVATE KEY|SUPERCELL_PASSWORD|GCP_CREDENTIALS|service_account|1o3bdP8zR0X2oylsa3b5lU_guf1_KCUIaA0jOg1KOVpM" dashboard/dist; then
+            echo "ERRO: padrão sensível detectado no artefato público!" >&2
+            exit 1
+          fi
+          echo "Artefato validado sem segredos."
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Publicar artefato do Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dashboard/dist
+
+      - name: Executar deploy no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

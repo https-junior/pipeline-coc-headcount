@@ -18,6 +18,12 @@ SUPERCELL_KEY_NAME = "GitHub_Automacao"
 ABA_DADOS = "DADOS"
 ABA_SNAPSHOTS_ENRIQUECIDOS = "SNAPSHOTS_ENRIQUECIDOS"
 ABA_CLA_META_RAW = "CLA_META_RAW"
+ABA_DIM_MEMBROS = "DIM_MEMBROS"
+ABA_FATO_SEMANAL = "FATO_SEMANAL"
+ABA_FATO_EVENTOS = "FATO_EVENTOS"
+ABA_RESUMO_CLA = "RESUMO_CLA"
+
+DEFAULT_DASHBOARD_JSON_PATH = "docs/data/dashboard.json"
 
 # Esquema imutável da aba DADOS (A:Q). A aba BASE_TRATADA depende de ={DADOS!A:Q}.
 DADOS_COLUMNS: list[str] = [
@@ -130,6 +136,208 @@ CLA_META_RAW_COLUMN_TYPES: dict[str, str] = {
     "QTD_MEMBROS": "int",
 }
 
+DIM_MEMBROS_COLUMNS: list[str] = [
+    "TAG",
+    "NOME_ATUAL",
+    "CARGO_ATUAL",
+    "NIVEL_ATUAL",
+    "TROFEUS_ATUAIS",
+    "CV_ATUAL",
+    "LIGA_TROFEUS_ATUAL",
+    "ESCUDO_GUERRA",
+    "STATUS",
+    "DATA_ENTRADA",
+    "DATA_ULTIMA_PRESENCA",
+    "DIAS_NO_CLA_TOTAL",
+    "DIAS_CONSECUTIVOS_ATUAIS",
+    "QTD_RETORNOS",
+    "SEMANAS_SEGUIDAS_SEM_CONTRIBUIR",
+    "HEALTH_SCORE_ATUAL",
+    "TEMPORADA_DOACAO_ATUAL",
+    "DOACOES_TEMPORADA_ATUAL",
+    "RECEBIDAS_TEMPORADA_ATUAL",
+    "TAXA_DOACAO_TEMPORADA_ATUAL",
+]
+
+DIM_MEMBROS_COLUMN_TYPES: dict[str, str] = {
+    "TAG": "str",
+    "NOME_ATUAL": "str",
+    "CARGO_ATUAL": "str",
+    "NIVEL_ATUAL": "int",
+    "TROFEUS_ATUAIS": "int",
+    "CV_ATUAL": "nullable_int",
+    "LIGA_TROFEUS_ATUAL": "str",
+    "ESCUDO_GUERRA": "str",
+    "STATUS": "str",
+    "DATA_ENTRADA": "str",
+    "DATA_ULTIMA_PRESENCA": "str",
+    "DIAS_NO_CLA_TOTAL": "int",
+    "DIAS_CONSECUTIVOS_ATUAIS": "int",
+    "QTD_RETORNOS": "int",
+    "SEMANAS_SEGUIDAS_SEM_CONTRIBUIR": "int",
+    "HEALTH_SCORE_ATUAL": "float",
+    "TEMPORADA_DOACAO_ATUAL": "str",
+    "DOACOES_TEMPORADA_ATUAL": "int",
+    "RECEBIDAS_TEMPORADA_ATUAL": "int",
+    "TAXA_DOACAO_TEMPORADA_ATUAL": "float",
+}
+
+FATO_SEMANAL_COLUMNS: list[str] = [
+    "SEMANA_ISO",
+    "INICIO_SEMANA",
+    "FIM_SEMANA",
+    "TAG",
+    "NOME",
+    "CARGO",
+    "DIAS_PRESENTES_SEMANA",
+    "DOACOES_SEMANA",
+    "DOACOES_RECEBIDAS_SEMANA",
+    "GUERRAS_ESCALADO",
+    "ATAQUES_GUERRA",
+    "GUERRA_ATAQUES_POSSIVEIS",
+    "ESTRELAS_GUERRA",
+    "DESTRUICAO_GUERRA",
+    "APROVEITAMENTO_GUERRA_PCT",
+    "ATAQUES_LIGA",
+    "LIGA_ATAQUES_POSSIVEIS",
+    "ESTRELAS_LIGA",
+    "DESTRUICAO_LIGA",
+    "APROVEITAMENTO_LIGA_PCT",
+    "ATAQUES_CAPITAL",
+    "CAPITAL_ATAQUES_POSSIVEIS",
+    "OURO_CAPITAL",
+    "APROVEITAMENTO_CAPITAL_PCT",
+    "ATIVO_GUERRA",
+    "ATIVO_LIGA",
+    "ATIVO_CAPITAL",
+    "ATIVO_DOACAO",
+    "ATIVO_GERAL",
+    "HEALTH_SCORE_SEMANAL",
+]
+
+FATO_SEMANAL_COLUMN_TYPES: dict[str, str] = {
+    "SEMANA_ISO": "str",
+    "INICIO_SEMANA": "str",
+    "FIM_SEMANA": "str",
+    "TAG": "str",
+    "NOME": "str",
+    "CARGO": "str",
+    "DIAS_PRESENTES_SEMANA": "int",
+    "DOACOES_SEMANA": "int",
+    "DOACOES_RECEBIDAS_SEMANA": "int",
+    "GUERRAS_ESCALADO": "int",
+    "ATAQUES_GUERRA": "int",
+    "GUERRA_ATAQUES_POSSIVEIS": "int",
+    "ESTRELAS_GUERRA": "int",
+    "DESTRUICAO_GUERRA": "int",
+    "APROVEITAMENTO_GUERRA_PCT": "nullable_float",
+    "ATAQUES_LIGA": "int",
+    "LIGA_ATAQUES_POSSIVEIS": "int",
+    "ESTRELAS_LIGA": "int",
+    "DESTRUICAO_LIGA": "int",
+    "APROVEITAMENTO_LIGA_PCT": "nullable_float",
+    "ATAQUES_CAPITAL": "int",
+    "CAPITAL_ATAQUES_POSSIVEIS": "int",
+    "OURO_CAPITAL": "int",
+    "APROVEITAMENTO_CAPITAL_PCT": "nullable_float",
+    "ATIVO_GUERRA": "int",
+    "ATIVO_LIGA": "int",
+    "ATIVO_CAPITAL": "int",
+    "ATIVO_DOACAO": "int",
+    "ATIVO_GERAL": "int",
+    "HEALTH_SCORE_SEMANAL": "float",
+}
+
+FATO_EVENTOS_COLUMNS: list[str] = [
+    "TIPO_EVENTO",
+    "EVENTO_ID",
+    "DATA_INICIO",
+    "DATA_FIM",
+    "SEMANA_ISO",
+    "TAG",
+    "NOME",
+    "ESCALADO",
+    "ATAQUES",
+    "LIMITE_ATAQUES",
+    "APROVEITAMENTO_PCT",
+    "ESTRELAS",
+    "DESTRUICAO",
+    "OURO_CAPITAL",
+    "DOACOES",
+    "DOACOES_RECEBIDAS",
+    "PONTOS_JOGOS_CLA",
+    "ORIGEM_ID",
+]
+
+FATO_EVENTOS_COLUMN_TYPES: dict[str, str] = {
+    "TIPO_EVENTO": "str",
+    "EVENTO_ID": "str",
+    "DATA_INICIO": "str",
+    "DATA_FIM": "str",
+    "SEMANA_ISO": "str",
+    "TAG": "str",
+    "NOME": "str",
+    "ESCALADO": "int",
+    "ATAQUES": "int",
+    "LIMITE_ATAQUES": "int",
+    "APROVEITAMENTO_PCT": "nullable_float",
+    "ESTRELAS": "int",
+    "DESTRUICAO": "int",
+    "OURO_CAPITAL": "int",
+    "DOACOES": "int",
+    "DOACOES_RECEBIDAS": "int",
+    "PONTOS_JOGOS_CLA": "int",
+    "ORIGEM_ID": "str",
+}
+
+RESUMO_CLA_COLUMNS: list[str] = [
+    "DATA_TRATADA",
+    "SEMANA_ISO",
+    "INICIO_SEMANA",
+    "HEADCOUNT",
+    "ENTRADAS",
+    "SAIDAS",
+    "TURNOVER_PCT",
+    "MEMBROS_ATIVOS_SEMANA",
+    "PCT_ATIVOS_SEMANA",
+    "HEALTH_SCORE_MEDIO_SEMANA",
+    "TEMPORADA_DOACAO",
+    "DOACOES_DIA_DELTA",
+    "DOACOES_TEMPORADA_ACUM",
+    "GUERRA_ATIVA",
+    "LIGA_ATIVA",
+    "CLAN_LEVEL",
+    "CLAN_POINTS",
+    "CLAN_CAPITAL_POINTS",
+    "WAR_WIN_STREAK",
+    "WAR_LEAGUE",
+    "TROFEUS_MEDIOS",
+]
+
+RESUMO_CLA_COLUMN_TYPES: dict[str, str] = {
+    "DATA_TRATADA": "str",
+    "SEMANA_ISO": "str",
+    "INICIO_SEMANA": "str",
+    "HEADCOUNT": "int",
+    "ENTRADAS": "int",
+    "SAIDAS": "int",
+    "TURNOVER_PCT": "float",
+    "MEMBROS_ATIVOS_SEMANA": "int",
+    "PCT_ATIVOS_SEMANA": "float",
+    "HEALTH_SCORE_MEDIO_SEMANA": "float",
+    "TEMPORADA_DOACAO": "str",
+    "DOACOES_DIA_DELTA": "int",
+    "DOACOES_TEMPORADA_ACUM": "int",
+    "GUERRA_ATIVA": "int",
+    "LIGA_ATIVA": "int",
+    "CLAN_LEVEL": "nullable_int",
+    "CLAN_POINTS": "nullable_int",
+    "CLAN_CAPITAL_POINTS": "nullable_int",
+    "WAR_WIN_STREAK": "nullable_int",
+    "WAR_LEAGUE": "str",
+    "TROFEUS_MEDIOS": "float",
+}
+
 
 def normalizar_tag(tag: str) -> str:
     """Normaliza uma tag do Clash of Clans para o formato '#ABC123'."""
@@ -151,6 +359,23 @@ def codificar_tag_url(tag: str) -> str:
 
 
 @dataclass(frozen=True)
+class HealthScoreConfig:
+    """Pesos, limiares e metas configuráveis do Clan Health Score (0-100)."""
+
+    peso_doacoes: float = 20.0
+    peso_guerra: float = 25.0
+    peso_liga: float = 25.0
+    peso_capital: float = 20.0
+    peso_consistencia: float = 10.0
+    limiar_ativo_doacao_semanal: int = 50
+    meta_doacoes_semanal: int = 250
+    meta_ataques_capital: int = 6
+    meta_ouro_capital: int = 12000
+    janelas_consistencia_semanas: int = 4
+    min_dias_semana_consolidada: int = 4
+
+
+@dataclass(frozen=True)
 class PipelineConfig:
     """Configuração de execução carregada a partir de variáveis de ambiente."""
 
@@ -163,6 +388,8 @@ class PipelineConfig:
     http_timeout: float = 15.0
     http_max_retries: int = 5
     http_backoff_factor: float = 2.0
+    dashboard_json_path: str = DEFAULT_DASHBOARD_JSON_PATH
+    health_score: HealthScoreConfig = HealthScoreConfig()
 
 
 def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
@@ -173,6 +400,21 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
     raw_clan_tag = (env.get("CLAN_TAG") or "").strip() or DEFAULT_CLAN_TAG
     gcp_json = (env.get("GCP_CREDENTIALS") or "").strip() or None
     gcp_path = (env.get("GCP_CREDENTIALS_PATH") or "").strip() or DEFAULT_GCP_CREDENTIALS_PATH
+    dashboard_json_path = (env.get("DASHBOARD_JSON_PATH") or "").strip() or DEFAULT_DASHBOARD_JSON_PATH
+
+    health_score = HealthScoreConfig(
+        peso_doacoes=float(env.get("PESO_DOACOES") or 20.0),
+        peso_guerra=float(env.get("PESO_GUERRA") or 25.0),
+        peso_liga=float(env.get("PESO_LIGA") or 25.0),
+        peso_capital=float(env.get("PESO_CAPITAL") or 20.0),
+        peso_consistencia=float(env.get("PESO_CONSISTENCIA") or 10.0),
+        limiar_ativo_doacao_semanal=int(env.get("LIMIAR_ATIVO_DOACAO_SEMANAL") or 50),
+        meta_doacoes_semanal=int(env.get("META_DOACOES_SEMANAL") or 250),
+        meta_ataques_capital=int(env.get("META_ATAQUES_CAPITAL") or 6),
+        meta_ouro_capital=int(env.get("META_OURO_CAPITAL") or 12000),
+        janelas_consistencia_semanas=int(env.get("JANELAS_CONSISTENCIA_SEMANAS") or 4),
+        min_dias_semana_consolidada=int(env.get("MIN_DIAS_SEMANA_CONSOLIDADA") or 4),
+    )
 
     return PipelineConfig(
         supercell_email=(env.get("SUPERCELL_EMAIL") or "").strip(),
@@ -184,4 +426,6 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
         http_timeout=float(env.get("HTTP_TIMEOUT_SECONDS") or 15.0),
         http_max_retries=int(env.get("HTTP_MAX_RETRIES") or 5),
         http_backoff_factor=float(env.get("HTTP_BACKOFF_FACTOR") or 2.0),
+        dashboard_json_path=dashboard_json_path,
+        health_score=health_score,
     )

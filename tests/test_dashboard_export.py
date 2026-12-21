@@ -1,0 +1,96 @@
+"""Testes do schema e segurança do JSON exportado para o dashboard web."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+
+import pandas as pd
+
+from src.analytics import modelar_dados_analiticos
+from src.config import CLA_META_RAW_COLUMNS, DADOS_COLUMNS, HealthScoreConfig
+from src.dashboard_export import exportar_dashboard_json
+
+
+def test_exportar_dashboard_json_schema_sem_nan_e_sem_segredos(tmp_path):
+    df_dados = pd.DataFrame(
+        [
+            {
+                "NOME": "Alpha",
+                "TAG": "#AAA111",
+                "CARGO": "LÍDER",
+                "NÍVEL": 150,
+                "TROFÉUS": 3500,
+                "DOAÇÕES": 300,
+                "DOAÇÕES_RECEBIDAS": 100,
+                "TAXA_DOAÇÃO": 3.0,
+                "ATAQUES_GUERRA": 2,
+                "ESTRELAS_GUERRA": 6,
+                "DESTRUIÇÃO_GUERRA": 200,
+                "ATAQUES_LIGA": 0,
+                "ESTRELAS_LIGA": 0,
+                "DESTRUIÇÃO_LIGA": 0,
+                "ATAQUES_CAPITAL": 6,
+                "OURO_CAPITAL": 14000,
+                "DATA_COLETA": "2026-12-19 10:00:00",
+            }
+        ],
+        columns=DADOS_COLUMNS,
+    )
+    df_meta = pd.DataFrame(
+        [
+            {
+                "DATA_COLETA": "2026-12-19 10:00:00",
+                "DATA_TRATADA": "2026-12-19",
+                "CLAN_TAG": "#2C8UR0G0L",
+                "CLAN_NOME": "Novo Império",
+                "CLAN_LEVEL": 10,
+                "CLAN_POINTS": 55000,
+                "CLAN_CAPITAL_POINTS": 2400,
+                "WAR_WIN_STREAK": 2,
+                "WAR_LEAGUE": "Crystal League III",
+                "QTD_MEMBROS": 1,
+            }
+        ],
+        columns=CLA_META_RAW_COLUMNS,
+    )
+
+    analytical = modelar_dados_analiticos(df_dados, df_cla_meta=df_meta)
+    destino = tmp_path / "docs" / "data" / "dashboard.json"
+    caminho = exportar_dashboard_json(
+        analytical,
+        clan_tag="#2C8UR0G0L",
+        health_config=HealthScoreConfig(),
+        output_path=destino,
+        generated_at=datetime(2026, 12, 21, 15, 0, 0, tzinfo=timezone.utc),
+    )
+
+    assert caminho == destino
+    raw_text = destino.read_text(encoding="utf-8")
+    assert "NaN" not in raw_text
+    assert "Infinity" not in raw_text
+    assert "1o3bdP8zR0X2oylsa3b5lU_guf1_KCUIaA0jOg1KOVpM" not in raw_text
+    assert "private_key" not in raw_text
+
+    payload = json.loads(raw_text)
+    assert set(payload.keys()) == {
+        "schema_version",
+        "generated_at",
+        "clan_summary",
+        "members",
+        "weekly_matrix",
+        "events",
+        "donation_seasons",
+        "history_series",
+    }
+    assert payload["schema_version"] == "2.0"
+    assert payload["generated_at"].endswith("-03:00")
+    assert payload["clan_summary"]["clan_name"] == "Novo Império"
+    assert payload["clan_summary"]["dedup_totals"] == analytical.dedup_totals
+    assert payload["clan_summary"]["dedup_totals"]["war_attacks"] == 2
+    assert payload["clan_summary"]["dedup_totals"]["capital_attacks"] == 6
+    assert len(payload["members"]) == 1
+    assert len(payload["weekly_matrix"]) == 1
+    assert len(payload["history_series"]) == 1
+    assert payload["weekly_matrix"][0]["cwl_attack_rate_pct"] is None
+    assert payload["donation_seasons"][0]["total_donations"] == 300

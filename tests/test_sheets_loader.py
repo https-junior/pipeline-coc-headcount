@@ -182,3 +182,52 @@ def test_validacao_cabecalho_bloqueia_insercao_em_snapshots_divergente(
     with pytest.raises(HeaderValidationError, match=ABA_SNAPSHOTS_ENRIQUECIDOS):
         carregar_datasets_no_sheets(datasets, spreadsheet_id="SHEET_ID_123", gc=gc)
     assert ws_enr.append_calls == []
+
+
+def test_ler_abas_brutas_e_materializar_modelo_e_limpar_filtro(
+    sample_clan_payload,
+    sample_players_payload,
+):
+    from src.analytics import modelar_dados_analiticos
+    from src.config import (
+        ABA_DIM_MEMBROS,
+        ABA_FATO_EVENTOS,
+        ABA_FATO_SEMANAL,
+        ABA_RESUMO_CLA,
+        DIM_MEMBROS_COLUMNS,
+    )
+    from src.sheets_loader import (
+        ler_abas_brutas,
+        limpar_filtro_basico_aba,
+        materializar_modelo_analitico,
+    )
+
+    datasets = _make_datasets(sample_clan_payload, sample_players_payload, day=21)
+    ws_dados = FakeWorksheet(ABA_DADOS, rows=[list(DADOS_COLUMNS)], sheet_id=0)
+    spreadsheet = FakeSpreadsheet(
+        {ABA_DADOS: ws_dados},
+        basic_filters={ABA_DADOS: {"range": {"endColumnIndex": 17, "endRowIndex": 151}}},
+    )
+    gc = FakeGspreadClient({"SHEET_ID_123": spreadsheet})
+    carregar_datasets_no_sheets(datasets, spreadsheet_id="SHEET_ID_123", gc=gc)
+
+    df_dados, df_snaps, df_meta = ler_abas_brutas(spreadsheet)
+    assert len(df_dados) == 3
+    assert len(df_snaps) == 3
+    assert len(df_meta) == 1
+
+    analytical = modelar_dados_analiticos(df_dados, df_snaps, df_meta)
+    res_mat = materializar_modelo_analitico(spreadsheet, analytical, limpar_filtro_dados=True)
+    assert res_mat["filtro_dados_limpo"] is True
+    assert ABA_DADOS not in spreadsheet.basic_filters
+    assert len(ws_dados.rows) == 4  # dados de DADOS preservados!
+    assert res_mat[ABA_DIM_MEMBROS] == 3
+    assert res_mat[ABA_FATO_SEMANAL] == 3
+    assert res_mat[ABA_RESUMO_CLA] == 1
+    assert spreadsheet.worksheets[ABA_DIM_MEMBROS].rows[0] == DIM_MEMBROS_COLUMNS
+    assert spreadsheet.worksheets[ABA_DIM_MEMBROS].update_calls[0][2] == "RAW"
+    assert ABA_FATO_EVENTOS in spreadsheet.worksheets
+
+    # Segunda limpeza de filtro é no-op
+    assert limpar_filtro_basico_aba(spreadsheet, ABA_DADOS) is False
+

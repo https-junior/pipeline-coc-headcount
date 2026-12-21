@@ -11,14 +11,27 @@ from typing import Any, Mapping
 import gspread
 import pandas as pd
 
+from src.analytics import AnalyticalDatasets
 from src.config import (
     ABA_CLA_META_RAW,
     ABA_DADOS,
+    ABA_DIM_MEMBROS,
+    ABA_FATO_EVENTOS,
+    ABA_FATO_SEMANAL,
+    ABA_RESUMO_CLA,
     ABA_SNAPSHOTS_ENRIQUECIDOS,
     CLA_META_RAW_COLUMNS,
     CLA_META_RAW_COLUMN_TYPES,
     DADOS_COLUMNS,
     DADOS_COLUMN_TYPES,
+    DIM_MEMBROS_COLUMNS,
+    DIM_MEMBROS_COLUMN_TYPES,
+    FATO_EVENTOS_COLUMNS,
+    FATO_EVENTOS_COLUMN_TYPES,
+    FATO_SEMANAL_COLUMNS,
+    FATO_SEMANAL_COLUMN_TYPES,
+    RESUMO_CLA_COLUMNS,
+    RESUMO_CLA_COLUMN_TYPES,
     SNAPSHOTS_ENRIQUECIDOS_COLUMNS,
     SNAPSHOTS_ENRIQUECIDOS_COLUMN_TYPES,
 )
@@ -212,3 +225,151 @@ def carregar_datasets_no_sheets(
         ),
     }
     return resultado
+
+
+def ler_aba_como_dataframe(
+    planilha: Any,
+    nome_aba: str,
+    expected_columns: list[str],
+    *,
+    obrigatoria: bool = False,
+) -> pd.DataFrame:
+    """Lê uma aba inteira como DataFrame validando cabeçalhos quando presente."""
+    try:
+        aba = planilha.worksheet(nome_aba)
+    except gspread.WorksheetNotFound:
+        if obrigatoria:
+            raise
+        logger.info("Aba opcional '%s' não encontrada; retornando DataFrame vazio.", nome_aba)
+        return pd.DataFrame(columns=expected_columns)
+
+    try:
+        valores = aba.get_all_values(value_render_option="UNFORMATTED_VALUE")
+    except TypeError:
+        valores = aba.get_all_values()
+
+    if not valores:
+        return pd.DataFrame(columns=expected_columns)
+
+    cabecalho = [str(c) for c in valores[0]]
+    limpo = _limpar_celulas_finais_vazias(cabecalho)
+    if not limpo:
+        return pd.DataFrame(columns=expected_columns)
+
+    validar_cabecalhos(limpo, expected_columns, nome_aba)
+    ncols = len(expected_columns)
+    linhas_dados: list[list[Any]] = []
+    for row in valores[1:]:
+        if all(str(cell).strip() == "" for cell in row):
+            continue
+        ajustada = (list(row) + [""] * ncols)[:ncols]
+        linhas_dados.append(ajustada)
+
+    return pd.DataFrame(linhas_dados, columns=expected_columns)
+
+
+def ler_abas_brutas(
+    planilha: Any,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Lê DADOS (obrigatória), SNAPSHOTS_ENRIQUECIDOS e CLA_META_RAW (opcionais)."""
+    df_dados = ler_aba_como_dataframe(planilha, ABA_DADOS, DADOS_COLUMNS, obrigatoria=True)
+    df_snapshots = ler_aba_como_dataframe(
+        planilha,
+        ABA_SNAPSHOTS_ENRIQUECIDOS,
+        SNAPSHOTS_ENRIQUECIDOS_COLUMNS,
+        obrigatoria=False,
+    )
+    df_cla_meta = ler_aba_como_dataframe(
+        planilha,
+        ABA_CLA_META_RAW,
+        CLA_META_RAW_COLUMNS,
+        obrigatoria=False,
+    )
+    return df_dados, df_snapshots, df_cla_meta
+
+
+def limpar_filtro_basico_aba(planilha: Any, nome_aba: str = ABA_DADOS) -> bool:
+    """Remove o basicFilter de uma aba caso exista, preservando 100% dos dados."""
+    metadata = planilha.fetch_sheet_metadata(
+        {"fields": "sheets(properties(sheetId,title),basicFilter)"}
+    )
+    for sheet in metadata.get("sheets") or []:
+        props = sheet.get("properties") or {}
+        if props.get("title") != nome_aba:
+            continue
+        if sheet.get("basicFilter") is None:
+            return False
+        sheet_id = props.get("sheetId", 0)
+        planilha.batch_update({"requests": [{"clearBasicFilter": {"sheetId": sheet_id}}]})
+        logger.info("basicFilter obsoleto removido da aba '%s' (sheetId=%s).", nome_aba, sheet_id)
+        return True
+    return False
+
+
+def substituir_aba(
+    planilha: Any,
+    nome_aba: str,
+    df: pd.DataFrame,
+    expected_headers: list[str],
+    column_types: Mapping[str, str],
+) -> int:
+    """Substitui integralmente uma aba analítica com valores puros (RAW)."""
+    if df.columns.tolist() != expected_headers:
+        raise HeaderValidationError(
+            f"Colunas do DataFrame divergentes para aba '{nome_aba}'. "
+            f"Esperado: {expected_headers}. Encontrado: {df.columns.tolist()}."
+        )
+
+    aba = obter_ou_criar_aba(
+        planilha,
+        nome_aba,
+        len(expected_headers),
+        criar_se_nao_existir=True,
+    )
+    linhas = [list(expected_headers)] + dataframe_to_rows(df, column_types)
+    aba.resize(rows=max(len(linhas), 1), cols=len(expected_headers))
+    aba.clear()
+    aba.update(values=linhas, range_name="A1", value_input_option="RAW")
+    logger.info("Aba analítica '%s' materializada: %d linha(s) de dados.", nome_aba, len(df))
+    return len(df)
+
+
+def materializar_modelo_analitico(
+    planilha: Any,
+    analytical: AnalyticalDatasets,
+    *,
+    limpar_filtro_dados: bool = True,
+) -> dict[str, Any]:
+    """Limpa basicFilter de DADOS (opcional) e materializa as 4 abas analíticas."""
+    filtro_limpo = limpar_filtro_basico_aba(planilha, ABA_DADOS) if limpar_filtro_dados else False
+    return {
+        "filtro_dados_limpo": filtro_limpo,
+        ABA_DIM_MEMBROS: substituir_aba(
+            planilha,
+            ABA_DIM_MEMBROS,
+            analytical.dim_membros,
+            DIM_MEMBROS_COLUMNS,
+            DIM_MEMBROS_COLUMN_TYPES,
+        ),
+        ABA_FATO_SEMANAL: substituir_aba(
+            planilha,
+            ABA_FATO_SEMANAL,
+            analytical.fato_semanal,
+            FATO_SEMANAL_COLUMNS,
+            FATO_SEMANAL_COLUMN_TYPES,
+        ),
+        ABA_FATO_EVENTOS: substituir_aba(
+            planilha,
+            ABA_FATO_EVENTOS,
+            analytical.fato_eventos,
+            FATO_EVENTOS_COLUMNS,
+            FATO_EVENTOS_COLUMN_TYPES,
+        ),
+        ABA_RESUMO_CLA: substituir_aba(
+            planilha,
+            ABA_RESUMO_CLA,
+            analytical.resumo_cla,
+            RESUMO_CLA_COLUMNS,
+            RESUMO_CLA_COLUMN_TYPES,
+        ),
+    }

@@ -1,18 +1,91 @@
-"""Orquestração do pipeline diário com revogação garantida da chave temporária."""
+"""Orquestração do pipeline diário (coleta, modelagem analítica e export JSON)."""
 
 from __future__ import annotations
 
 from datetime import datetime
 import logging
-from typing import Callable
+from typing import Any, Callable
 
+import gspread
+
+from src.analytics import modelar_dados_analiticos
 from src.coc_auth import obter_token_dinamico, revogar_chave_dinamica
 from src.coc_client import CoCClient
 from src.config import PipelineConfig, load_config
-from src.sheets_loader import carregar_datasets_no_sheets
+from src.dashboard_export import exportar_dashboard_json
+from src.sheets_loader import (
+    carregar_datasets_no_sheets,
+    criar_cliente_gspread,
+    ler_abas_brutas,
+    materializar_modelo_analitico,
+)
 from src.transformer import transformar_tudo
 
 logger = logging.getLogger(__name__)
+
+
+def run_modeling(
+    config: PipelineConfig | None = None,
+    *,
+    now_dt: datetime | None = None,
+    gc: gspread.Client | None = None,
+    write_sheets: bool = True,
+    write_json: bool = True,
+    dashboard_path: str | None = None,
+) -> dict[str, Any]:
+    """Lê abas brutas do Sheets, executa modelagem/deduplicação e exporta abas + JSON."""
+    cfg = config or load_config()
+    client = gc or criar_cliente_gspread(
+        gcp_credentials_json=cfg.gcp_credentials_json,
+        gcp_credentials_path=cfg.gcp_credentials_path,
+    )
+    planilha = client.open_by_key(cfg.spreadsheet_id)
+
+    logger.info("Lendo abas brutas (DADOS, SNAPSHOTS_ENRIQUECIDOS, CLA_META_RAW)...")
+    df_dados, df_snapshots, df_cla_meta = ler_abas_brutas(planilha)
+
+    logger.info("Executando modelagem analítica e cálculo do Clan Health Score...")
+    analytical = modelar_dados_analiticos(
+        df_dados,
+        df_snapshots,
+        df_cla_meta,
+        health_config=cfg.health_score,
+    )
+
+    resultado: dict[str, Any] = {
+        "sheets": None,
+        "dashboard_json": None,
+        "dedup_totals": dict(analytical.dedup_totals),
+        "rows": {
+            "DIM_MEMBROS": len(analytical.dim_membros),
+            "FATO_SEMANAL": len(analytical.fato_semanal),
+            "FATO_EVENTOS": len(analytical.fato_eventos),
+            "RESUMO_CLA": len(analytical.resumo_cla),
+        },
+    }
+
+    if write_sheets:
+        logger.info("Materializando abas analíticas no Google Sheets...")
+        resultado["sheets"] = materializar_modelo_analitico(
+            planilha,
+            analytical,
+            limpar_filtro_dados=True,
+        )
+
+    if write_json:
+        destino = dashboard_path or cfg.dashboard_json_path
+        logger.info("Exportando dashboard JSON para %s...", destino)
+        caminho = exportar_dashboard_json(
+            analytical,
+            clan_tag=cfg.clan_tag,
+            health_config=cfg.health_score,
+            output_path=destino,
+            generated_at=now_dt,
+        )
+        resultado["dashboard_json"] = str(caminho)
+
+    logger.info("Modelagem concluída: %s", resultado["rows"])
+    return resultado
 
 
 def run_pipeline(
@@ -23,9 +96,29 @@ def run_pipeline(
     revoke_fn: Callable = revogar_chave_dinamica,
     coc_client_cls: type[CoCClient] = CoCClient,
     sheets_loader_fn: Callable = carregar_datasets_no_sheets,
-) -> dict[str, bool]:
-    """Executa autenticação, coleta enriquecida, transformação, carga e revogação."""
+    modeling_fn: Callable = run_modeling,
+    only_model: bool = False,
+    skip_model: bool = False,
+    write_sheets: bool = True,
+    write_json: bool = True,
+    dashboard_path: str | None = None,
+) -> dict[str, Any]:
+    """Executa coleta diária + modelagem analítica + export JSON (ou somente modelagem)."""
     cfg = config or load_config()
+
+    if only_model:
+        logger.info("Modo --only-model ativo: pulando autenticação e coleta na API CoC.")
+        return {
+            "coleta": None,
+            "modelagem": modeling_fn(
+                cfg,
+                now_dt=now_dt,
+                write_sheets=write_sheets,
+                write_json=write_json,
+                dashboard_path=dashboard_path,
+            ),
+        }
+
     chave_temp = auth_fn(
         cfg.supercell_email,
         cfg.supercell_password,
@@ -67,13 +160,25 @@ def run_pipeline(
             data_coleta_dt=now_dt,
         )
 
-        logger.info("Enviando carga para o Google Sheets...")
-        resultado = sheets_loader_fn(
+        logger.info("Enviando carga bruta para o Google Sheets...")
+        resultado_coleta = sheets_loader_fn(
             datasets,
             spreadsheet_id=cfg.spreadsheet_id,
             gcp_credentials_json=cfg.gcp_credentials_json,
             gcp_credentials_path=cfg.gcp_credentials_path,
         )
+
+        resultado_modelagem = None
+        if not skip_model:
+            resultado_modelagem = modeling_fn(
+                cfg,
+                now_dt=now_dt,
+                write_sheets=write_sheets,
+                write_json=write_json,
+                dashboard_path=dashboard_path,
+            )
+
+        resultado = {"coleta": resultado_coleta, "modelagem": resultado_modelagem}
         logger.info("Pipeline finalizado: %s", resultado)
         return resultado
     finally:

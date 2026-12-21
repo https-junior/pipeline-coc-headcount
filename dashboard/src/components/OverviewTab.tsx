@@ -42,7 +42,7 @@ export function OverviewTab({
     [weekMetas, summary.latest_consolidated_week],
   );
 
-  const top5 = useMemo(() => {
+  const top10 = useMemo(() => {
     return [...filteredMembers]
       .sort((a, b) => {
         if (b.health_score_current !== a.health_score_current) {
@@ -50,7 +50,7 @@ export function OverviewTab({
         }
         return a.name.localeCompare(b.name, 'pt-BR');
       })
-      .slice(0, 5);
+      .slice(0, 10);
   }, [filteredMembers]);
 
   const attentionList = useMemo(() => {
@@ -67,7 +67,7 @@ export function OverviewTab({
       });
   }, [filteredMembers]);
 
-  const visibleAttention = showAllAttention ? attentionList : attentionList.slice(0, 8);
+  const visibleAttention = showAllAttention ? attentionList : attentionList.slice(0, 10);
   const dt = summary.dedup_totals;
   const eventItems = useMemo(() => {
     const items = [
@@ -198,12 +198,12 @@ export function OverviewTab({
       </div>
 
       <div className="grid-2 grid-2-start">
-        <section className="panel" id="block-top-5" aria-labelledby="top-5-heading">
+        <section className="panel" id="block-top-10" aria-labelledby="top-10-heading">
           <div className="panel-header">
             <div>
-              <h2 id="top-5-heading" className="panel-title">
+              <h2 id="top-10-heading" className="panel-title">
                 <Award size={16} className="text-gold" aria-hidden="true" />
-                Top 5 Health Score
+                Top 10 Health Score
               </h2>
               <p className="panel-subtitle">
                 Maiores notas entre os membros filtrados
@@ -211,16 +211,16 @@ export function OverviewTab({
             </div>
           </div>
 
-          {top5.length === 0 ? (
+          {top10.length === 0 ? (
             <div className="panel-body empty-state">
               <p>Nenhum membro corresponde aos filtros selecionados.</p>
             </div>
           ) : (
             <div className="rank-list">
-              {top5.map((m, idx) => (
+              {top10.map((m, idx) => (
                 <button
                   key={m.tag}
-                  id={`top5-member-${idx + 1}`}
+                  id={`top10-member-${idx + 1}`}
                   type="button"
                   className={`rank-item${idx === 0 ? ' is-rank-1' : ''}`}
                   onClick={() => onSelectMember(m.tag)}
@@ -312,7 +312,7 @@ export function OverviewTab({
                 </button>
               ))}
 
-              {attentionList.length > 8 && (
+              {attentionList.length > 10 && (
                 <div className="rank-list-footer">
                   <button
                     type="button"

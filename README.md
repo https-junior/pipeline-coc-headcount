@@ -184,7 +184,7 @@ O dashboard público da Fase 3 vive em `dashboard/` (**Vite + React 19 + TypeScr
 
 - **URL pública:** `https://https-junior.github.io/pipeline-coc-headcount/`
 - **Abas disponíveis:**
-  1. **Visão Geral & Clan Health Score:** KPIs consolidados, evolução semanal do Health Score/% de ativos, headcount/turnover (semanal e diário), Top 5 Health Score, Lista de Atenção (baseada apenas em ausência real de contribuição em semanas consolidadas) e modal dinâmico explicando a fórmula (`clan_summary.health_score_config`).
+  1. **Visão Geral & Clan Health Score:** KPIs consolidados, evolução semanal do Health Score/% de ativos, headcount/turnover (semanal e diário), Top 10 Health Score, Lista de Atenção (baseada apenas em ausência real de contribuição em semanas consolidadas) e modal dinâmico explicando a fórmula (`clan_summary.health_score_config`).
   2. **Atividade Semanal:** pré-selecionada na última semana consolidada (`latest_consolidated_week`), com badge visual de *"Semana em andamento"* / *"Semana parcial"* quando `< 4` dias coletados, badges de Guerra, CWL, Capital, Doações e Health Score (1 linha por membro no desktop e cards no mobile).
   3. **Histórico Semanal (Matriz):** heatmap cronológico com coluna `NOME` fixa (`sticky`), seletor de janela (8, 12 ou todas as semanas), inversão de ordem e alternância entre gradiente de Health Score e status `ATIVO`/`INATIVO`.
   4. **Doações & Temporadas:** KPIs, ranking e rodapé totalizador estritamente reconciliados no mesmo escopo filtrado, com comparativo clicável entre temporadas.

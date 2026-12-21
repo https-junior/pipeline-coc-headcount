@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { HistoryPoint, WeekMeta } from '../types/dashboard';
 import { buildHeadcountSeries } from '../utils/analytics';
 import { formatDecimal, formatInt, formatPct } from '../utils/format';
@@ -6,6 +6,7 @@ import { formatDecimal, formatInt, formatPct } from '../utils/format';
 interface HeadcountTurnoverChartProps {
   historySeries: HistoryPoint[];
   weekMetas: WeekMeta[];
+  hidePartialWeeks: boolean;
 }
 
 const WIDTH = 640;
@@ -17,20 +18,37 @@ const PAD_BOTTOM = 42;
 const INNER_W = WIDTH - PAD_LEFT - PAD_RIGHT;
 const INNER_H = HEIGHT - PAD_TOP - PAD_BOTTOM;
 
-export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTurnoverChartProps) {
+export function HeadcountTurnoverChart({
+  historySeries,
+  weekMetas,
+  hidePartialWeeks,
+}: HeadcountTurnoverChartProps) {
   const [mode, setMode] = useState<'weekly' | 'daily'>('weekly');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const points = useMemo(
-    () => buildHeadcountSeries(historySeries, mode, weekMetas),
-    [historySeries, mode, weekMetas],
+  useEffect(() => {
+    setHoverIdx(null);
+  }, [hidePartialWeeks, mode]);
+
+  const partialWeekSet = useMemo(
+    () => new Set(weekMetas.filter((w) => w.isPartial).map((w) => w.weekIso)),
+    [weekMetas],
   );
 
+  const points = useMemo(() => {
+    const raw = buildHeadcountSeries(historySeries, mode, weekMetas);
+    return mode === 'weekly' && hidePartialWeeks ? raw.filter((p) => !p.isPartial) : raw;
+  }, [historySeries, mode, weekMetas, hidePartialWeeks]);
+
   const totals = useMemo(() => {
+    const scopedHistory =
+      mode === 'weekly' && hidePartialWeeks
+        ? historySeries.filter((p) => !partialWeekSet.has(p.week_iso))
+        : historySeries;
     let joins = 0;
     let leaves = 0;
     let headSum = 0;
-    for (const p of historySeries) {
+    for (const p of scopedHistory) {
       joins += p.joins;
       leaves += p.leaves;
       headSum += p.headcount;
@@ -38,15 +56,15 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
     return {
       joins,
       leaves,
-      avgHeadcount: historySeries.length > 0 ? headSum / historySeries.length : 0,
+      avgHeadcount: scopedHistory.length > 0 ? headSum / scopedHistory.length : 0,
     };
-  }, [historySeries]);
+  }, [historySeries, mode, hidePartialWeeks, partialWeekSet]);
 
   if (points.length === 0) {
     return (
       <div className="panel">
         <div className="panel-body empty-state">
-          <p>Sem histórico de headcount disponível.</p>
+          <p>Sem histórico de membros disponível.</p>
         </div>
       </div>
     );
@@ -77,13 +95,13 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
     <article className="panel" id="chart-headcount-turnover">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Headcount &amp; Turnover</h2>
+          <h2 className="panel-title">Total de Membros &amp; Rotatividade dos Membros</h2>
           <p className="panel-subtitle">
             Membros no clã (linha) e entradas/saídas acumuladas ({mode === 'weekly' ? 'semanal' : 'diário'})
           </p>
         </div>
         <div className="panel-actions">
-          <div className="segmented" role="group" aria-label="Granularidade do headcount">
+          <div className="segmented" role="group" aria-label="Granularidade do total de membros">
             <button
               type="button"
               id="btn-hc-mode-weekly"
@@ -116,7 +134,7 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
         <div className="chart-legend">
           <span className="legend-item">
             <span className="legend-dot" style={{ background: 'var(--steel)' }} />
-            Headcount
+            Total de Membros
           </span>
           <span className="legend-item">
             <span className="legend-swatch" style={{ background: 'var(--emerald)' }} />
@@ -132,7 +150,7 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
           className="chart-svg"
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label="Gráfico de evolução do headcount, entradas e saídas"
+          aria-label="Gráfico de evolução do total de membros, entradas e saídas"
           onMouseLeave={() => setHoverIdx(null)}
         >
           {[headMin, Math.round((headMin + headMax) / 2), headMax].map((tick) => {
@@ -226,7 +244,7 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
 
           <path d={headPath} fill="none" stroke="#58a6ff" strokeWidth="2.3" />
 
-          {hoverIdx !== null && (
+          {activeHover && hoverIdx !== null && (
             <line
               x1={xFor(hoverIdx)}
               x2={xFor(hoverIdx)}
@@ -279,7 +297,7 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
           >
             <div className="chart-tooltip-title">{activeHover.key}</div>
             <div className="chart-tooltip-row">
-              <span>Headcount</span>
+              <span>Total de Membros</span>
               <strong style={{ color: 'var(--steel)' }}>{activeHover.headcount}</strong>
             </div>
             <div className="chart-tooltip-row">
@@ -291,7 +309,7 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
               <strong className="text-crimson">-{activeHover.leaves}</strong>
             </div>
             <div className="chart-tooltip-row">
-              <span>Turnover médio</span>
+              <span>Rotatividade média</span>
               <strong>{formatPct(activeHover.turnoverPct, 2)}</strong>
             </div>
           </div>
@@ -299,7 +317,7 @@ export function HeadcountTurnoverChart({ historySeries, weekMetas }: HeadcountTu
 
         <div className="chart-footer-stats">
           <span>
-            Média headcount: <strong>{formatDecimal(totals.avgHeadcount, 1)}</strong>
+            Média de membros: <strong>{formatDecimal(totals.avgHeadcount, 1)}</strong>
           </span>
           <span>
             Total entradas: <strong className="text-emerald">+{formatInt(totals.joins)}</strong>

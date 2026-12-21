@@ -7,6 +7,7 @@ interface HeatmapTabProps {
   filteredMembers: Member[];
   weeklyMatrix: WeeklyRecord[];
   weekMetas: WeekMeta[];
+  hidePartialWeeks: boolean;
   onSelectMember: (tag: string) => void;
 }
 
@@ -32,6 +33,7 @@ export function HeatmapTab({
   filteredMembers,
   weeklyMatrix,
   weekMetas,
+  hidePartialWeeks,
   onSelectMember,
 }: HeatmapTabProps) {
   const [windowSize, setWindowSize] = useState<WindowSize>(8);
@@ -39,10 +41,15 @@ export function HeatmapTab({
   const [colorMode, setColorMode] = useState<ColorMode>('score');
   const [memberSort, setMemberSort] = useState<MemberSort>('score');
 
+  const eligibleWeeks = useMemo(
+    () => (hidePartialWeeks ? weekMetas.filter((w) => !w.isPartial) : weekMetas),
+    [weekMetas, hidePartialWeeks],
+  );
+
   const visibleWeeks = useMemo(() => {
-    const sliced = windowSize === 0 ? weekMetas : weekMetas.slice(-windowSize);
+    const sliced = windowSize === 0 ? eligibleWeeks : eligibleWeeks.slice(-windowSize);
     return newestFirst ? [...sliced].reverse() : sliced;
-  }, [weekMetas, windowSize, newestFirst]);
+  }, [eligibleWeeks, windowSize, newestFirst]);
 
   const cellIndex = useMemo(() => {
     const map = new Map<string, WeeklyRecord>();
@@ -116,7 +123,7 @@ export function HeatmapTab({
                 aria-pressed={windowSize === 0}
                 onClick={() => setWindowSize(0)}
               >
-                Todas ({weekMetas.length})
+                Todas ({eligibleWeeks.length})
               </button>
             </div>
 
@@ -164,15 +171,19 @@ export function HeatmapTab({
             >
               <option value="score">Ordenar: Health Score</option>
               <option value="active_weeks">Ordenar: Semanas ativas</option>
-              <option value="streak">Ordenar: Streak inativo</option>
+              <option value="streak">Ordenar: Sequência inativa</option>
               <option value="name">Ordenar: Nome (A–Z)</option>
             </select>
           </div>
         </div>
 
-        {sortedMembers.length === 0 ? (
+        {sortedMembers.length === 0 || visibleWeeks.length === 0 ? (
           <div className="panel-body empty-state">
-            <p>Nenhum membro encontrado para exibir na matriz.</p>
+            <p>
+              {visibleWeeks.length === 0
+                ? 'Nenhuma semana consolidada disponível para exibir na matriz.'
+                : 'Nenhum membro encontrado para exibir na matriz.'}
+            </p>
           </div>
         ) : (
           <div className="table-scroll" id="heatmap-scroll-container">
@@ -292,9 +303,11 @@ export function HeatmapTab({
               </span>
             </>
           )}
-          <span className="legend-item" style={{ marginLeft: 'auto' }}>
-            <span className="heatmap-week-partial mono">*</span> Semana parcial (&lt; 4 dias coletados)
-          </span>
+          {!hidePartialWeeks && visibleWeeks.some((w) => w.isPartial) && (
+            <span className="legend-item" style={{ marginLeft: 'auto' }}>
+              <span className="heatmap-week-partial mono">*</span> Semana parcial (&lt; 4 dias coletados)
+            </span>
+          )}
         </div>
       </div>
     </div>

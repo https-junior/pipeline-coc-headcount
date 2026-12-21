@@ -100,7 +100,7 @@ export function OverviewTab({
 
         <KpiCard
           id="kpi-headcount"
-          label="Headcount Atual"
+          label="Total de Membros"
           value={formatInt(summary.active_members_count)}
           sub={
             <>
@@ -154,8 +154,12 @@ export function OverviewTab({
       </div>
 
       <div className="grid-2">
-        <WeeklyHealthChart weeks={weekMetas} />
-        <HeadcountTurnoverChart historySeries={historySeries} weekMetas={weekMetas} />
+        <WeeklyHealthChart weeks={weekMetas} hidePartialWeeks={filters.hidePartialWeeks} />
+        <HeadcountTurnoverChart
+          historySeries={historySeries}
+          weekMetas={weekMetas}
+          hidePartialWeeks={filters.hidePartialWeeks}
+        />
       </div>
 
       <div className="grid-2">

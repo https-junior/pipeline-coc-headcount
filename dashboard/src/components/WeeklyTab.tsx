@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { GlobalFilters, Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
 import { matchesGlobalFilterForRow } from '../utils/analytics';
 import {
@@ -37,13 +37,28 @@ export function WeeklyTab({
   const [sortKey, setSortKey] = useState<SortKey>('health_score');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const orderedWeeksDesc = useMemo(() => [...weekMetas].reverse(), [weekMetas]);
+  const availableWeeks = useMemo(
+    () => (filters.hidePartialWeeks ? weekMetas.filter((w) => !w.isPartial) : weekMetas),
+    [weekMetas, filters.hidePartialWeeks],
+  );
+  const orderedWeeksDesc = useMemo(() => [...availableWeeks].reverse(), [availableWeeks]);
+
+  useEffect(() => {
+    if (availableWeeks.length === 0) return;
+    const isStillAvailable = availableWeeks.some((w) => w.weekIso === selectedWeek);
+    if (!isStillAvailable) {
+      const hasDefault = availableWeeks.some((w) => w.weekIso === defaultWeekIso);
+      setSelectedWeek(hasDefault ? defaultWeekIso : orderedWeeksDesc[0]?.weekIso ?? '');
+    }
+  }, [availableWeeks, defaultWeekIso, orderedWeeksDesc, selectedWeek]);
+
   const activeWeekMeta = useMemo(
     () =>
-      weekMetas.find((w) => w.weekIso === selectedWeek) ??
+      availableWeeks.find((w) => w.weekIso === selectedWeek) ??
+      availableWeeks.find((w) => w.weekIso === defaultWeekIso) ??
       orderedWeeksDesc[0] ??
       null,
-    [weekMetas, orderedWeeksDesc, selectedWeek],
+    [availableWeeks, defaultWeekIso, orderedWeeksDesc, selectedWeek],
   );
 
   const weekRows = useMemo(() => {

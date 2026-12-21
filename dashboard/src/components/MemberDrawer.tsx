@@ -182,7 +182,7 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                 <div className="profile-stat-value mono">{member.returns_count}</div>
               </div>
               <div className="profile-stat">
-                <div className="profile-stat-label">Streak Inativo</div>
+                <div className="profile-stat-label">Sequência Inativa</div>
                 <div
                   className={`profile-stat-value mono ${
                     member.inactive_weeks_streak > 0 ? 'text-crimson' : 'text-emerald'

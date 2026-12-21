@@ -213,4 +213,5 @@ export interface GlobalFilters {
   status: StatusFilter;
   role: RoleFilter;
   search: string;
+  hidePartialWeeks: boolean;
 }

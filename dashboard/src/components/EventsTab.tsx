@@ -70,9 +70,27 @@ export function EventsTab({
       else if (sortKey === 'avgGold') cmp = (a.avgGoldPerAttack ?? -1) - (b.avgGoldPerAttack ?? -1);
       else if (sortKey === 'clanGames') cmp = a.clanGamesPoints - b.clanGamesPoints;
       if (cmp !== 0) return cmp * dir;
+      if (eventType === 'GUERRA' || eventType === 'LIGA') {
+        if (b.stars !== a.stars) return b.stars - a.stars;
+        const destDiff = (b.avgDestructionPerAttack ?? -1) - (a.avgDestructionPerAttack ?? -1);
+        if (Math.abs(destDiff) > 1e-9) return destDiff;
+        if (b.attacks !== a.attacks) return b.attacks - a.attacks;
+        return a.name.localeCompare(b.name, 'pt-BR');
+      }
+      if (eventType === 'CAPITAL') {
+        if (b.capitalGold !== a.capitalGold) return b.capitalGold - a.capitalGold;
+        const goldDiff = (b.avgGoldPerAttack ?? -1) - (a.avgGoldPerAttack ?? -1);
+        if (Math.abs(goldDiff) > 1e-9) return goldDiff;
+        if (b.attacks !== a.attacks) return b.attacks - a.attacks;
+        return a.name.localeCompare(b.name, 'pt-BR');
+      }
+      if (eventType === 'JOGOS_CLA') {
+        if (b.clanGamesPoints !== a.clanGamesPoints) return b.clanGamesPoints - a.clanGamesPoints;
+        return a.name.localeCompare(b.name, 'pt-BR');
+      }
       return a.name.localeCompare(b.name, 'pt-BR');
     });
-  }, [scoped.rows, sortKey, sortDir]);
+  }, [scoped.rows, sortKey, sortDir, eventType]);
 
   function handleChangeType(nextType: CompetitiveEventType) {
     setEventType(nextType);
@@ -140,18 +158,10 @@ export function EventsTab({
                 </option>
                 {scoped.eventOptions.map((opt) => (
                   <option key={opt.eventId} value={opt.eventId}>
-                    {formatEventLabel(eventType, opt.eventId, opt.startDate, opt.endDate)} •{' '}
-                    {opt.sourceId}
+                    {formatEventLabel(eventType, opt.eventId, opt.startDate, opt.endDate)}
                   </option>
                 ))}
               </select>
-              {selectedOption && (
-                <span
-                  className={`badge ${selectedOption.sourceId === 'OFICIAL' ? 'badge-emerald' : 'badge-neutral'}`}
-                >
-                  {selectedOption.sourceId}
-                </span>
-              )}
             </div>
           )}
         </div>
@@ -185,7 +195,7 @@ export function EventsTab({
               }
               sub={
                 selectedOption
-                  ? `Semana ${selectedOption.weekIso} • ${selectedOption.sourceId}`
+                  ? `Semana ${selectedOption.weekIso}`
                   : 'Registros deduplicados no filtro atual'
               }
             />
@@ -359,7 +369,15 @@ export function EventsTab({
                         </>
                       )}
                       {eventType === 'JOGOS_CLA' && (
-                        <th className="num">Pontos</th>
+                        <th className="num" aria-sort={sortKey === 'clanGames' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                          <button
+                            type="button"
+                            className={`sort-btn ${sortKey === 'clanGames' ? 'active' : ''}`}
+                            onClick={() => toggleSort('clanGames')}
+                          >
+                            Pontos {renderSortIcon('clanGames')}
+                          </button>
+                        </th>
                       )}
                     </tr>
                   </thead>

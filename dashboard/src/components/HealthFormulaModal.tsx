@@ -164,7 +164,7 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
           <p style={{ margin: 0, fontSize: '0.78rem' }}>
             Semanas com menos de{' '}
             <strong className="mono">{config.min_dias_semana_consolidada}</strong> dias coletados
-            são tratadas como parciais e não penalizam o Health Score atual nem aumentam o streak
+            são tratadas como parciais e não penalizam o Health Score atual nem aumentam a sequência
             de inatividade na Lista de Atenção.
           </p>
         </div>

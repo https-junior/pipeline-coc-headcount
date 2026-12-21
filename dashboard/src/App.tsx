@@ -1,5 +1,5 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DonationsTab } from './components/DonationsTab';
 import { EventsTab } from './components/EventsTab';
 import { FilterBar } from './components/FilterBar';
@@ -22,6 +22,7 @@ const DEFAULT_FILTERS: GlobalFilters = {
   status: 'ATIVO',
   role: 'ALL',
   search: '',
+  hidePartialWeeks: false,
 };
 
 export function App() {
@@ -32,6 +33,7 @@ export function App() {
   const [filters, setFilters] = useState<GlobalFilters>(DEFAULT_FILTERS);
   const [selectedMemberTag, setSelectedMemberTag] = useState<string | null>(null);
   const [formulaOpen, setFormulaOpen] = useState(false);
+  const stickyDockRef = useRef<HTMLDivElement>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -89,6 +91,42 @@ export function App() {
     return weekMetas[weekMetas.length - 1]?.weekIso ?? '';
   }, [data, weekMetas]);
 
+  const partialWeeksCount = useMemo(
+    () => weekMetas.filter((w) => w.isPartial).length,
+    [weekMetas],
+  );
+
+  const hasData = data !== null;
+  useEffect(() => {
+    if (!hasData) return;
+    const dockEl = stickyDockRef.current;
+    if (!dockEl) return;
+
+    const updateHeight = () => {
+      const h = Math.ceil(dockEl.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--sticky-dock-height', `${h}px`);
+      }
+    };
+
+    updateHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateHeight);
+      return () => {
+        window.removeEventListener('resize', updateHeight);
+      };
+    }
+
+    const observer = new ResizeObserver(() => {
+      updateHeight();
+    });
+    observer.observe(dockEl);
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasData]);
+
   if (loading) {
     return (
       <div className="app-shell">
@@ -145,19 +183,23 @@ export function App() {
         onOpenFormula={() => setFormulaOpen(true)}
       />
 
-      <TabNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <div className="sticky-dock" id="sticky-dock" ref={stickyDockRef}>
+        <TabNav activeTab={activeTab} onSelectTab={setActiveTab} />
 
-      <FilterBar
-        filters={filters}
-        counts={{
-          active: cs.active_members_count,
-          inactive: cs.inactive_members_count,
-          total: cs.total_members_historical,
-          matched: filteredMembers.length,
-        }}
-        onChange={setFilters}
-        onReset={() => setFilters(DEFAULT_FILTERS)}
-      />
+        <FilterBar
+          filters={filters}
+          counts={{
+            active: cs.active_members_count,
+            inactive: cs.inactive_members_count,
+            total: cs.total_members_historical,
+            matched: filteredMembers.length,
+          }}
+          partialWeeksCount={partialWeeksCount}
+          minDaysConsolidated={cs.health_score_config.min_dias_semana_consolidada}
+          onChange={setFilters}
+          onReset={() => setFilters(DEFAULT_FILTERS)}
+        />
+      </div>
 
       <main className="main-content">
         <div className="container">
@@ -189,6 +231,7 @@ export function App() {
               filteredMembers={filteredMembers}
               weeklyMatrix={data.weekly_matrix}
               weekMetas={weekMetas}
+              hidePartialWeeks={filters.hidePartialWeeks}
               onSelectMember={setSelectedMemberTag}
             />
           )}
@@ -221,7 +264,7 @@ export function App() {
           <div className="footer-inner">
             <span>
               {cs.clan_name} (<span className="mono">{cs.clan_tag}</span>) • Dashboard público
-              estático (schema <span className="mono">{data.schema_version}</span>)
+              estático <span className="mono">v{data.schema_version}</span>
             </span>
             <span>
               Dados coletados diariamente via GitHub Actions • Sem exposição de credenciais

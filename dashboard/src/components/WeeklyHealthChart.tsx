@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { WeekMeta } from '../types/dashboard';
 import { formatDecimal, formatPct, formatShortDateBR } from '../utils/format';
 
 interface WeeklyHealthChartProps {
   weeks: WeekMeta[];
+  hidePartialWeeks: boolean;
 }
 
 const WIDTH = 640;
@@ -15,13 +16,16 @@ const PAD_BOTTOM = 42;
 const INNER_W = WIDTH - PAD_LEFT - PAD_RIGHT;
 const INNER_H = HEIGHT - PAD_TOP - PAD_BOTTOM;
 
-export function WeeklyHealthChart({ weeks }: WeeklyHealthChartProps) {
-  const [hidePartial, setHidePartial] = useState(false);
+export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
+  useEffect(() => {
+    setHoverIdx(null);
+  }, [hidePartialWeeks]);
+
   const series = useMemo(
-    () => (hidePartial ? weeks.filter((w) => !w.isPartial) : weeks),
-    [weeks, hidePartial],
+    () => (hidePartialWeeks ? weeks.filter((w) => !w.isPartial) : weeks),
+    [weeks, hidePartialWeeks],
   );
 
   const hasPartial = useMemo(() => weeks.some((w) => w.isPartial), [weeks]);
@@ -62,22 +66,6 @@ export function WeeklyHealthChart({ weeks }: WeeklyHealthChartProps) {
             Média semanal do Health Score (0–100) e % de membros com pelo menos 1 contribuição
           </p>
         </div>
-        {hasPartial && (
-          <div className="panel-actions">
-            <label className="toggle-label" htmlFor="toggle-hide-partial-weeks">
-              <input
-                id="toggle-hide-partial-weeks"
-                type="checkbox"
-                checked={hidePartial}
-                onChange={(e) => {
-                  setHidePartial(e.target.checked);
-                  setHoverIdx(null);
-                }}
-              />
-              <span>Ocultar parciais</span>
-            </label>
-          </div>
-        )}
       </div>
 
       <div className="chart-wrap">
@@ -90,7 +78,7 @@ export function WeeklyHealthChart({ weeks }: WeeklyHealthChartProps) {
             <span className="legend-dot" style={{ background: 'var(--emerald)' }} />
             % Ativos na Semana
           </span>
-          {!hidePartial && hasPartial && (
+          {!hidePartialWeeks && hasPartial && (
             <span className="legend-item">
               <span className="legend-dot hollow" />
               Semana parcial (&lt; 4 dias)
@@ -168,7 +156,7 @@ export function WeeklyHealthChart({ weeks }: WeeklyHealthChartProps) {
             );
           })}
 
-          {hoverIdx !== null && (
+          {activeHover && hoverIdx !== null && (
             <line
               x1={xFor(hoverIdx)}
               x2={xFor(hoverIdx)}

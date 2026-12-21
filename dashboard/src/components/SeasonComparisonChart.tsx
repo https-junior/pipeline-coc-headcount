@@ -94,13 +94,14 @@ export function SeasonComparisonChart({
 
           {seasons.map((s, idx) => {
             const cx = PAD_LEFT + idx * slotW + slotW / 2;
+            const isAllSelected = selectedSeason === 'ALL';
             const isSelected = s.season === selectedSeason;
             const isHovered = hoverIdx === idx;
             const donY = yFor(s.total_donations);
             const recY = yFor(s.total_received);
             const donH = Math.max(2, PAD_TOP + INNER_H - donY);
             const recH = Math.max(2, PAD_TOP + INNER_H - recY);
-            const opacity = isSelected || isHovered ? 1 : 0.48;
+            const opacity = isAllSelected || isSelected || isHovered ? 1 : 0.48;
 
             return (
               <g

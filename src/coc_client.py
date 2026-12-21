@@ -3,16 +3,97 @@
 from __future__ import annotations
 
 import logging
-from typing import Iterable
+from pathlib import Path
+from typing import Any, Iterable, Mapping
 
 import requests
 
-from src.config import codificar_tag_url, normalizar_tag
+from src.config import DEFAULT_CLAN_BADGE_PATH, codificar_tag_url, normalizar_tag
 from src.http_client import build_http_session
 
 logger = logging.getLogger(__name__)
 
 COC_API_BASE = "https://api.clashofclans.com/v1"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def extrair_url_brasao(dados_cla: Mapping[str, Any] | None) -> str | None:
+    """Extrai URL do brasão oficial do clã priorizando large > medium > small."""
+    if not isinstance(dados_cla, Mapping):
+        return None
+    badge_urls = dados_cla.get("badgeUrls")
+    if not isinstance(badge_urls, Mapping):
+        return None
+    for size in ("large", "medium", "small"):
+        raw = badge_urls.get(size)
+        if isinstance(raw, str):
+            url = raw.strip()
+            if url.startswith(("http://", "https://")):
+                return url
+    return None
+
+
+def baixar_brasao_cla(
+    dados_cla: Mapping[str, Any] | None,
+    output_path: str | Path = DEFAULT_CLAN_BADGE_PATH,
+    *,
+    session: requests.Session | None = None,
+    timeout: float = 15.0,
+) -> Path | None:
+    """Baixa o PNG oficial do brasão do clã de forma resiliente, sem enviar Bearer token ao CDN."""
+    url = extrair_url_brasao(dados_cla)
+    if not url:
+        logger.warning("URL do brasão do clã ausente em badgeUrls; seguindo sem atualizar imagem.")
+        return None
+
+    owns_session = session is None
+    http_session = session or build_http_session(
+        timeout=timeout,
+        max_retries=2,
+        backoff_factor=1.0,
+    )
+    try:
+        try:
+            response = http_session.get(url, timeout=timeout)
+        except requests.RequestException as exc:
+            logger.warning(
+                "Falha de rede ao baixar brasão oficial do clã (%s); seguindo sem derrubar o pipeline.",
+                exc.__class__.__name__,
+            )
+            return None
+
+        if response.status_code != 200:
+            logger.warning(
+                "Erro HTTP %s ao baixar brasão oficial do clã; mantendo estado anterior.",
+                response.status_code,
+            )
+            return None
+
+        content = response.content
+        if not content or not content.startswith(PNG_MAGIC):
+            logger.warning(
+                "Conteúdo baixado do brasão não é um PNG válido (%d bytes); mantendo estado anterior.",
+                len(content or b""),
+            )
+            return None
+
+        destino = Path(output_path)
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(content)
+        except OSError as exc:
+            logger.warning(
+                "Falha ao salvar brasão oficial do clã em %s (%s); mantendo estado anterior.",
+                destino,
+                exc.__class__.__name__,
+            )
+            return None
+
+        logger.info("Brasão oficial do clã salvo em %s (%d bytes).", destino, len(content))
+        return destino
+    finally:
+        if owns_session:
+            http_session.close()
 
 
 class CoCClient:
@@ -155,3 +236,10 @@ class CoCClient:
                 falhas += 1
         logger.info("Perfis individuais coletados: %d sucesso(s), %d falha(s).", sucessos, falhas)
         return perfis
+
+    def download_clan_badge(
+        self,
+        dados_cla: Mapping[str, Any] | None,
+        output_path: str | Path = DEFAULT_CLAN_BADGE_PATH,
+    ) -> Path | None:
+        return baixar_brasao_cla(dados_cla, output_path=output_path, timeout=self.timeout)

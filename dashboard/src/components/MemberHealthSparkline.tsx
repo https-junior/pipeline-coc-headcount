@@ -50,6 +50,7 @@ export function MemberHealthSparkline({ history }: MemberHealthSparklineProps) {
       <div
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 8,
@@ -63,7 +64,7 @@ export function MemberHealthSparkline({ history }: MemberHealthSparklineProps) {
           {formatShortDateBR(active.week_start)}–{formatShortDateBR(active.week_end)})
         </span>
         <span className="mono">
-          HS <strong className="text-gold">{formatDecimal(active.health_score)}</strong> • Doa{' '}
+          Health Score <strong className="text-gold">{formatDecimal(active.health_score)}</strong> • Doa{' '}
           <strong>{formatInt(active.donations)}</strong> • Guerra{' '}
           <strong>
             {active.war_attacks}/{active.war_attacks_possible}

@@ -7,6 +7,7 @@ on:
     paths:
       - 'dashboard/**'
       - 'docs/data/dashboard.json'
+      - 'docs/data/clan-badge.png'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
   workflow_call:
@@ -62,6 +63,9 @@ jobs:
           test -f dashboard/dist/data/dashboard.json
           test -f dashboard/dist/.nojekyll
           test -f dashboard/dist/favicon.svg
+          if [ -f docs/data/clan-badge.png ]; then
+            test -f dashboard/dist/data/clan-badge.png
+          fi
           if grep -rnE "private_key|BEGIN PRIVATE KEY|SUPERCELL_PASSWORD|GCP_CREDENTIALS|service_account|1o3bdP8zR0X2oylsa3b5lU_guf1_KCUIaA0jOg1KOVpM" dashboard/dist; then
             echo "ERRO: padrão sensível detectado no artefato público!" >&2
             exit 1

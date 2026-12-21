@@ -61,18 +61,21 @@ jobs:
             python main.py
           fi
 
-      - name: Publicar docs/data/dashboard.json se houver mudanças
+      - name: Publicar dados e brasão do clã se houver mudanças
         id: publish_json
         run: |
-          if [ -f docs/data/dashboard.json ]; then
-            if ! git diff --quiet -- docs/data/dashboard.json || [ -n "$(git ls-files --others --exclude-standard docs/data/dashboard.json)" ]; then
+          files=()
+          [ -f docs/data/dashboard.json ] && files+=("docs/data/dashboard.json")
+          [ -f docs/data/clan-badge.png ] && files+=("docs/data/clan-badge.png")
+          if [ ${#files[@]} -gt 0 ]; then
+            if ! git diff --quiet -- "${files[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${files[@]}")" ]; then
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add docs/data/dashboard.json
-              git commit -m "chore(data): atualizar dashboard.json [skip ci]"
+              git add -- "${files[@]}"
+              git commit -m "chore(data): atualizar dados do dashboard e brasão [skip ci]"
               git push
             else
-              echo "Sem alterações em docs/data/dashboard.json."
+              echo "Sem alterações em docs/data/dashboard.json ou docs/data/clan-badge.png."
             fi
           fi
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

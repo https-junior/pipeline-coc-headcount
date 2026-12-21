@@ -330,3 +330,205 @@ def test_run_modeling_end_to_end_com_fake_gspread(sample_clan_payload, sample_pl
     assert ABA_DIM_MEMBROS in spreadsheet.worksheets
     assert json_out.is_file()
 
+
+def test_extrair_url_brasao_prioridade_e_fallbacks():
+    from src.coc_client import extrair_url_brasao
+
+    assert extrair_url_brasao(None) is None
+    assert extrair_url_brasao({}) is None
+    assert extrair_url_brasao({"badgeUrls": "invalid"}) is None
+    assert extrair_url_brasao({"badgeUrls": {"large": "ftp://invalid", "medium": "  "}}) is None
+    assert (
+        extrair_url_brasao(
+            {
+                "badgeUrls": {
+                    "small": "https://cdn.example/s.png",
+                    "medium": "https://cdn.example/m.png",
+                    "large": "https://cdn.example/l.png",
+                }
+            }
+        )
+        == "https://cdn.example/l.png"
+    )
+    assert (
+        extrair_url_brasao(
+            {"badgeUrls": {"small": "https://cdn.example/s.png", "medium": "https://cdn.example/m.png"}}
+        )
+        == "https://cdn.example/m.png"
+    )
+    assert extrair_url_brasao({"badgeUrls": {"small": " https://cdn.example/s.png "}}) == "https://cdn.example/s.png"
+
+
+def test_baixar_brasao_cla_sucesso_salva_png(tmp_path):
+    from src.coc_client import PNG_MAGIC, baixar_brasao_cla
+
+    png_bytes = PNG_MAGIC + b"fake-valid-png-payload"
+    requested_urls = []
+
+    class FakeResp:
+        status_code = 200
+        content = png_bytes
+
+    class FakeImgSession:
+        def get(self, url, timeout=None):
+            requested_urls.append((url, timeout))
+            return FakeResp()
+
+        def close(self):
+            pass
+
+    destino = tmp_path / "docs" / "data" / "clan-badge.png"
+    saved = baixar_brasao_cla(
+        {
+            "badgeUrls": {
+                "small": "https://cdn.example/small.png",
+                "large": "https://cdn.example/large.png",
+            }
+        },
+        output_path=destino,
+        session=FakeImgSession(),
+        timeout=7.5,
+    )
+    assert saved == destino
+    assert destino.is_file()
+    assert destino.read_bytes() == png_bytes
+    assert requested_urls == [("https://cdn.example/large.png", 7.5)]
+
+
+def test_baixar_brasao_cla_resiliente_a_erro_de_rede_http_e_conteudo_invalido(tmp_path, caplog):
+    import logging
+    import requests
+    from src.coc_client import PNG_MAGIC, baixar_brasao_cla
+
+    destino = tmp_path / "clan-badge.png"
+    valid_existing = PNG_MAGIC + b"original-badge"
+    destino.write_bytes(valid_existing)
+
+    dados = {"badgeUrls": {"large": "https://cdn.example/large.png"}}
+
+    class TimeoutSession:
+        def get(self, url, timeout=None):
+            raise requests.Timeout("timed out")
+
+    class Http503Session:
+        def get(self, url, timeout=None):
+            return type("Resp", (), {"status_code": 503, "content": b""})()
+
+    class HtmlSession:
+        def get(self, url, timeout=None):
+            return type("Resp", (), {"status_code": 200, "content": b"<html>error</html>"})()
+
+    with caplog.at_level(logging.WARNING):
+        assert baixar_brasao_cla(dados, output_path=destino, session=TimeoutSession()) is None
+        assert baixar_brasao_cla(dados, output_path=destino, session=Http503Session()) is None
+        assert baixar_brasao_cla(dados, output_path=destino, session=HtmlSession()) is None
+
+    # Nunca sobrescreve um PNG válido existente e sempre registra WARNING
+    assert destino.read_bytes() == valid_existing
+    warning_messages = [r.message for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warning_messages) >= 3
+
+
+def test_run_pipeline_baixa_brasao_e_tolera_falha_sem_derrubar(sample_clan_payload, sample_players_payload, tmp_path):
+    import requests
+    from src.coc_client import PNG_MAGIC
+
+    portal_session = DummySession()
+    revoke_calls = []
+    call_order = []
+    badge_file = tmp_path / "clan-badge.png"
+    clan_with_badge = {
+        **sample_clan_payload,
+        "badgeUrls": {"large": "https://cdn.example/badge.png"},
+    }
+
+    class FakeCoC:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def get_clan(self):
+            return clan_with_badge
+
+        def get_current_war(self):
+            return {"state": "notInWar"}
+
+        def get_league_group(self):
+            return None
+
+        def get_cwl_wars(self, grupo):
+            return []
+
+        def get_capital_raid_seasons(self, limit=1):
+            return None
+
+        def get_players(self, tags):
+            return sample_players_payload
+
+    def fake_auth(*args, **kwargs):
+        return ChaveTemporaria(token="tok-b", key_id="key-b", session=portal_session)
+
+    def fake_revoke(session, key_id, **kwargs):
+        revoke_calls.append((session, key_id))
+        return True
+
+    def fake_badge_ok(dados_cla, output_path, timeout=None):
+        call_order.append("badge")
+        assert dados_cla["badgeUrls"]["large"] == "https://cdn.example/badge.png"
+        badge_file.write_bytes(PNG_MAGIC + b"ok")
+        return badge_file
+
+    def fake_loader(datasets, **kwargs):
+        call_order.append("loader")
+        return {"DADOS": True}
+
+    def fake_model(*args, **kwargs):
+        call_order.append("model")
+        assert badge_file.is_file()
+        return {"rows": {"DIM_MEMBROS": 3}}
+
+    res = run_pipeline(
+        _make_config(),
+        auth_fn=fake_auth,
+        revoke_fn=fake_revoke,
+        coc_client_cls=FakeCoC,
+        badge_download_fn=fake_badge_ok,
+        sheets_loader_fn=fake_loader,
+        modeling_fn=fake_model,
+        badge_path=str(badge_file),
+    )
+    assert res == {"coleta": {"DADOS": True}, "modelagem": {"rows": {"DIM_MEMBROS": 3}}}
+    assert call_order == ["badge", "loader", "model"]
+    assert revoke_calls == [(portal_session, "key-b")]
+    assert portal_session.closed is True
+
+    # Falha inesperada no download do brasão não derruba o pipeline
+    call_order.clear()
+    revoke_calls.clear()
+    portal_session.closed = False
+
+    def fake_badge_fail(dados_cla, output_path, timeout=None):
+        call_order.append("badge_fail")
+        raise requests.ConnectionError("network down")
+
+    res2 = run_pipeline(
+        _make_config(),
+        auth_fn=fake_auth,
+        revoke_fn=fake_revoke,
+        coc_client_cls=FakeCoC,
+        badge_download_fn=fake_badge_fail,
+        sheets_loader_fn=fake_loader,
+        modeling_fn=fake_model,
+        badge_path=str(badge_file),
+    )
+    assert res2 == {"coleta": {"DADOS": True}, "modelagem": {"rows": {"DIM_MEMBROS": 3}}}
+    assert call_order == ["badge_fail", "loader", "model"]
+    assert revoke_calls == [(portal_session, "key-b")]
+    assert portal_session.closed is True
+
+

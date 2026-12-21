@@ -203,7 +203,7 @@ export function WeeklyTab({
         >
           <div className="toolbar-group">
             <label htmlFor="weekly-week-select" className="toolbar-label">
-              Semana ISO
+              Semana
             </label>
             <select
               id="weekly-week-select"
@@ -244,7 +244,7 @@ export function WeeklyTab({
               </strong>
             </span>
             <span>
-              HS médio: <strong className="text-gold">{formatDecimal(stats.avgScore)}</strong>
+              Health Score médio: <strong className="text-gold">{formatDecimal(stats.avgScore)}</strong>
             </span>
             <span>
               Doações: <strong>{formatInt(stats.totalDon)}</strong>

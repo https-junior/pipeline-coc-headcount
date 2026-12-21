@@ -197,7 +197,7 @@ export function OverviewTab({
         />
       </div>
 
-      <div className="grid-2">
+      <div className="grid-2 grid-2-start">
         <section className="panel" id="block-top-5" aria-labelledby="top-5-heading">
           <div className="panel-header">
             <div>

@@ -42,10 +42,16 @@ export function formatSignedInt(value: number): string {
   return '0';
 }
 
+export function calcDonationRatio(donations: number, received: number): number | null {
+  if (donations <= 0 && received <= 0) return null;
+  if (received <= 0) return 1;
+  return donations / received;
+}
+
 export function formatRatio(donations: number, received: number): string {
-  if (donations <= 0 && received <= 0) return '—';
-  if (received <= 0) return '∞';
-  return `${dec2Formatter.format(donations / received)}x`;
+  const ratio = calcDonationRatio(donations, received);
+  if (ratio === null) return '—';
+  return `${dec2Formatter.format(ratio)}x`;
 }
 
 export function formatDateBR(isoDate: string): string {

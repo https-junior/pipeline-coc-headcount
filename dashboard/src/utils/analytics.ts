@@ -11,7 +11,7 @@ import type {
   WeekMeta,
   WeeklyRecord,
 } from '../types/dashboard';
-import { formatWeekShort, normalizeSearch } from './format';
+import { calcDonationRatio, formatWeekShort, normalizeSearch } from './format';
 
 export const ROLE_OPTIONS: RoleFilter[] = ['ALL', 'LÍDER', 'COLÍDER', 'ANCIÃO', 'MEMBRO'];
 
@@ -214,6 +214,7 @@ export interface ScopedDonationRow {
   name: string;
   role: string;
   status: Member['status'];
+  seasonsCount: number;
   donations: number;
   received: number;
   netBalance: number;
@@ -234,60 +235,109 @@ export interface ScopedDonationsResult {
 }
 
 export function buildScopedDonationRows(
-  season: DonationSeason,
+  selectedSeason: DonationSeason | 'ALL',
   events: EventRecord[],
   members: Member[],
   memberByTag: Map<string, Member>,
   filters: GlobalFilters,
 ): ScopedDonationsResult {
-  const eventId = `DOACAO_${season.season}`;
-  const seen = new Set<string>();
   const combined: ScopedDonationRow[] = [];
 
-  for (const ev of events) {
-    if (ev.event_type !== 'DOACAO_TEMPORADA' || ev.event_id !== eventId) continue;
-    seen.add(ev.tag);
-    const member = memberByTag.get(ev.tag);
-    const role = member?.role ?? 'MEMBRO';
-    const name = member?.name ?? ev.name;
-    const status = member?.status ?? 'INATIVO';
-    if (!matchesGlobalFilterForRow(ev.tag, ev.name, role, memberByTag, filters)) continue;
+  if (selectedSeason === 'ALL') {
+    const grouped = new Map<
+      string,
+      { donations: number; received: number; seasons: Set<string>; names: Set<string> }
+    >();
 
-    combined.push({
-      tag: ev.tag,
-      name,
-      role,
-      status,
-      donations: ev.donations,
-      received: ev.donations_received,
-      netBalance: ev.donations - ev.donations_received,
-      ratioSort:
-        ev.donations_received > 0
-          ? ev.donations / ev.donations_received
-          : ev.donations > 0
-            ? Number.POSITIVE_INFINITY
-            : 0,
-      isActiveDonor: ev.donations > 0,
-    });
-  }
+    for (const ev of events) {
+      if (ev.event_type !== 'DOACAO_TEMPORADA') continue;
+      const prev = grouped.get(ev.tag);
+      if (!prev) {
+        grouped.set(ev.tag, {
+          donations: ev.donations,
+          received: ev.donations_received,
+          seasons: new Set([ev.event_id]),
+          names: new Set(ev.name ? [ev.name] : []),
+        });
+      } else {
+        prev.donations += ev.donations;
+        prev.received += ev.donations_received;
+        prev.seasons.add(ev.event_id);
+        if (ev.name) prev.names.add(ev.name);
+      }
+    }
 
-  // Para a temporada atual, inclui membros ATIVOS sem registro no evento (0/0)
-  // mantendo soma de doações e contagem de doadores ativos inalteradas.
-  if (season.is_current) {
-    for (const m of members) {
-      if (m.status !== 'ATIVO' || seen.has(m.tag)) continue;
-      if (!matchesGlobalFilterForRow(m.tag, m.name, m.role, memberByTag, filters)) continue;
+    for (const [tag, g] of grouped.entries()) {
+      const member = memberByTag.get(tag);
+      const role = member?.role ?? 'MEMBRO';
+      const status = member?.status ?? 'INATIVO';
+      const nameList = Array.from(g.names);
+      const fallbackName = nameList[nameList.length - 1] ?? tag;
+      const name = member?.name ?? fallbackName;
+
+      if (filters.status !== 'ALL' && status !== filters.status) continue;
+      if (filters.role !== 'ALL' && role !== filters.role) continue;
+      if (!matchesSearch(filters.search, member?.name ?? '', ...nameList, tag)) continue;
+
       combined.push({
-        tag: m.tag,
-        name: m.name,
-        role: m.role,
-        status: m.status,
-        donations: 0,
-        received: 0,
-        netBalance: 0,
-        ratioSort: 0,
-        isActiveDonor: false,
+        tag,
+        name,
+        role,
+        status,
+        seasonsCount: g.seasons.size,
+        donations: g.donations,
+        received: g.received,
+        netBalance: g.donations - g.received,
+        ratioSort: calcDonationRatio(g.donations, g.received) ?? -1,
+        isActiveDonor: g.donations > 0,
       });
+    }
+  } else {
+    const eventId = `DOACAO_${selectedSeason.season}`;
+    const seen = new Set<string>();
+
+    for (const ev of events) {
+      if (ev.event_type !== 'DOACAO_TEMPORADA' || ev.event_id !== eventId) continue;
+      seen.add(ev.tag);
+      const member = memberByTag.get(ev.tag);
+      const role = member?.role ?? 'MEMBRO';
+      const name = member?.name ?? ev.name;
+      const status = member?.status ?? 'INATIVO';
+      if (!matchesGlobalFilterForRow(ev.tag, ev.name, role, memberByTag, filters)) continue;
+
+      combined.push({
+        tag: ev.tag,
+        name,
+        role,
+        status,
+        seasonsCount: 1,
+        donations: ev.donations,
+        received: ev.donations_received,
+        netBalance: ev.donations - ev.donations_received,
+        ratioSort: calcDonationRatio(ev.donations, ev.donations_received) ?? -1,
+        isActiveDonor: ev.donations > 0,
+      });
+    }
+
+    // Para a temporada atual, inclui membros ATIVOS sem registro no evento (0/0)
+    // mantendo soma de doações e contagem de doadores ativos inalteradas.
+    if (selectedSeason.is_current) {
+      for (const m of members) {
+        if (m.status !== 'ATIVO' || seen.has(m.tag)) continue;
+        if (!matchesGlobalFilterForRow(m.tag, m.name, m.role, memberByTag, filters)) continue;
+        combined.push({
+          tag: m.tag,
+          name: m.name,
+          role: m.role,
+          status: m.status,
+          seasonsCount: 0,
+          donations: 0,
+          received: 0,
+          netBalance: 0,
+          ratioSort: -1,
+          isActiveDonor: false,
+        });
+      }
     }
   }
 
@@ -308,7 +358,7 @@ export function buildScopedDonationRows(
       netBalance: donations - received,
       activeDonors,
       totalMembers: combined.length,
-      ratio: received > 0 ? donations / received : donations > 0 ? Number.POSITIVE_INFINITY : null,
+      ratio: calcDonationRatio(donations, received),
     },
   };
 }

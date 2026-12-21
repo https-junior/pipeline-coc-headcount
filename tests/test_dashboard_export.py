@@ -86,6 +86,7 @@ def test_exportar_dashboard_json_schema_sem_nan_e_sem_segredos(tmp_path):
     assert payload["schema_version"] == "2.0"
     assert payload["generated_at"].endswith("-03:00")
     assert payload["clan_summary"]["clan_name"] == "Novo Império"
+    assert payload["clan_summary"]["clan_badge_path"] == ""
     assert payload["clan_summary"]["dedup_totals"] == analytical.dedup_totals
     assert payload["clan_summary"]["dedup_totals"]["war_attacks"] == 2
     assert payload["clan_summary"]["dedup_totals"]["capital_attacks"] == 6
@@ -94,3 +95,54 @@ def test_exportar_dashboard_json_schema_sem_nan_e_sem_segredos(tmp_path):
     assert len(payload["history_series"]) == 1
     assert payload["weekly_matrix"][0]["cwl_attack_rate_pct"] is None
     assert payload["donation_seasons"][0]["total_donations"] == 300
+
+
+def test_exportar_dashboard_json_clan_badge_path_quando_existe(tmp_path):
+    df_dados = pd.DataFrame(
+        [
+            {
+                "NOME": "Alpha",
+                "TAG": "#AAA111",
+                "CARGO": "LÍDER",
+                "NÍVEL": 150,
+                "TROFÉUS": 3500,
+                "DOAÇÕES": 300,
+                "DOAÇÕES_RECEBIDAS": 100,
+                "TAXA_DOAÇÃO": 3.0,
+                "ATAQUES_GUERRA": 0,
+                "ESTRELAS_GUERRA": 0,
+                "DESTRUIÇÃO_GUERRA": 0,
+                "ATAQUES_LIGA": 0,
+                "ESTRELAS_LIGA": 0,
+                "DESTRUIÇÃO_LIGA": 0,
+                "ATAQUES_CAPITAL": 0,
+                "OURO_CAPITAL": 0,
+                "DATA_COLETA": "2026-12-19 10:00:00",
+            }
+        ],
+        columns=DADOS_COLUMNS,
+    )
+    analytical = modelar_dados_analiticos(df_dados)
+
+    destino = tmp_path / "docs" / "data" / "dashboard.json"
+    badge = tmp_path / "docs" / "data" / "clan-badge.png"
+    badge.parent.mkdir(parents=True, exist_ok=True)
+    badge.write_bytes(b"\x89PNG\r\n\x1a\nvalid-png-bytes")
+
+    exportar_dashboard_json(
+        analytical,
+        clan_tag="#2C8UR0G0L",
+        output_path=destino,
+    )
+    payload = json.loads(destino.read_text(encoding="utf-8"))
+    assert payload["clan_summary"]["clan_badge_path"] == "./data/clan-badge.png"
+
+    # Arquivo vazio (0 bytes) não deve ser exposto como brasão válido
+    badge.write_bytes(b"")
+    exportar_dashboard_json(
+        analytical,
+        clan_tag="#2C8UR0G0L",
+        output_path=destino,
+    )
+    payload_empty = json.loads(destino.read_text(encoding="utf-8"))
+    assert payload_empty["clan_summary"]["clan_badge_path"] == ""

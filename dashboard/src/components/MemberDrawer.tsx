@@ -1,5 +1,5 @@
-import { Check, Copy, Shield, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, Copy, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { MemberProfileData } from '../utils/analytics';
 import {
   formatDateBR,
@@ -14,7 +14,15 @@ import {
   getScoreTier,
   getWarPreferenceMeta,
 } from '../utils/format';
+import { CapitalGoldIcon, TownHallBadge, WarShieldIcon, WarStarIcon } from './CocIcons';
 import { MemberHealthSparkline } from './MemberHealthSparkline';
+
+const CLOSE_DURATION_MS = 230;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 interface MemberDrawerProps {
   profile: MemberProfileData | null;
@@ -22,11 +30,58 @@ interface MemberDrawerProps {
 }
 
 export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
+  const [renderedProfile, setRenderedProfile] = useState<MemberProfileData | null>(profile);
+  const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (profile) {
+      setRenderedProfile(profile);
+      setCopied(false);
+
+      if (prefersReducedMotion()) {
+        setIsOpen(true);
+        return;
+      }
+
+      let raf1 = 0;
+      let raf2 = 0;
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setIsOpen(true);
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
+    }
+
+    setIsOpen(false);
+    if (prefersReducedMotion()) {
+      setRenderedProfile(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setRenderedProfile(null);
+    }, CLOSE_DURATION_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [profile]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
-    setCopied(false);
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
@@ -34,17 +89,24 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [profile, onClose]);
 
-  if (!profile) return null;
+  if (!renderedProfile) return null;
   const { member, weeklyHistory, combatEvents, warSummary, cwlSummary, capitalSummary, donationsBySeason } =
-    profile;
+    renderedProfile;
   const warPref = getWarPreferenceMeta(member.war_preference);
   const maxSeasonDon = Math.max(1, ...donationsBySeason.map((d) => Math.max(d.donations, d.received)));
 
   async function handleCopyTag() {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     try {
       await navigator.clipboard.writeText(member.tag);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       setCopied(false);
     }
@@ -52,10 +114,11 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
 
   return (
     <div
-      className="overlay-backdrop"
+      className={`overlay-backdrop drawer-backdrop${isOpen ? ' is-open' : ''}`}
       id="member-drawer-backdrop"
+      aria-hidden={!isOpen}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (isOpen && e.target === e.currentTarget) onClose();
       }}
     >
       <aside
@@ -94,7 +157,7 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                       : 'badge-neutral'
                 }`}
               >
-                <Shield size={11} aria-hidden="true" />
+                <WarShieldIcon status={warPref.tone} size={13} />
                 {warPref.label}
               </span>
             </div>
@@ -143,8 +206,12 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
             <div className="profile-grid">
               <div className="profile-stat">
                 <div className="profile-stat-label">Centro da Vila</div>
-                <div className="profile-stat-value mono">
-                  {member.town_hall_level !== null ? `CV ${member.town_hall_level}` : '—'}
+                <div className="profile-stat-value">
+                  {member.town_hall_level !== null ? (
+                    <TownHallBadge level={member.town_hall_level} />
+                  ) : (
+                    <span className="mono">—</span>
+                  )}
                 </div>
               </div>
               <div className="profile-stat">
@@ -210,7 +277,15 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                   {warSummary.attacks}/{warSummary.limit}
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                  {warSummary.avgStars !== null ? `${formatDecimal(warSummary.avgStars, 2)}★/atq` : '—'}
+                  {warSummary.avgStars !== null ? (
+                    <span className="coc-inline-metric">
+                      <span className="mono">{formatDecimal(warSummary.avgStars, 2)}</span>
+                      <WarStarIcon size={11} />
+                      <span>/atq</span>
+                    </span>
+                  ) : (
+                    '—'
+                  )}
                 </div>
               </div>
               <div className="profile-stat">
@@ -219,7 +294,15 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                   {cwlSummary.attacks}/{cwlSummary.limit}
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                  {cwlSummary.avgStars !== null ? `${formatDecimal(cwlSummary.avgStars, 2)}★/atq` : '—'}
+                  {cwlSummary.avgStars !== null ? (
+                    <span className="coc-inline-metric">
+                      <span className="mono">{formatDecimal(cwlSummary.avgStars, 2)}</span>
+                      <WarStarIcon size={11} />
+                      <span>/atq</span>
+                    </span>
+                  ) : (
+                    '—'
+                  )}
                 </div>
               </div>
               <div className="profile-stat">
@@ -228,7 +311,14 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                   {capitalSummary.attacks}/{capitalSummary.limit}
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                  {capitalSummary.avgGold !== null ? `${formatInt(capitalSummary.avgGold)}/atq` : '—'}
+                  {capitalSummary.avgGold !== null ? (
+                    <span className="coc-inline-metric">
+                      <CapitalGoldIcon size={11} />
+                      <span className="mono">{formatInt(capitalSummary.avgGold)}/atq</span>
+                    </span>
+                  ) : (
+                    '—'
+                  )}
                 </div>
               </div>
             </div>
@@ -257,9 +347,20 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                         atq
                       </div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--gold-bright)' }}>
-                        {ev.event_type === 'CAPITAL'
-                          ? `${formatInt(ev.capital_gold)} ouro`
-                          : `${ev.stars}★ • ${ev.attacks > 0 ? `${formatDecimal(ev.destruction / ev.attacks, 0)}%` : '—'}`}
+                        {ev.event_type === 'CAPITAL' ? (
+                          <span className="coc-inline-metric coc-inline-metric-end">
+                            <CapitalGoldIcon size={11} />
+                            <span>{formatInt(ev.capital_gold)} ouro</span>
+                          </span>
+                        ) : (
+                          <span className="coc-inline-metric coc-inline-metric-end">
+                            <span>{ev.stars}</span>
+                            <WarStarIcon size={11} />
+                            <span>
+                              • {ev.attacks > 0 ? `${formatDecimal(ev.destruction / ev.attacks, 0)}%` : '—'}
+                            </span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

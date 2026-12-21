@@ -11,6 +11,7 @@ import {
   formatSeasonLabel,
   formatSignedInt,
 } from '../utils/format';
+import { PodiumBadge } from './CocIcons';
 import { KpiCard } from './KpiCard';
 import { SeasonComparisonChart } from './SeasonComparisonChart';
 
@@ -103,6 +104,8 @@ export function DonationsTab({
     selectedSeason !== null &&
     (scoped.totals.donations !== selectedSeason.total_donations ||
       scoped.totals.received !== selectedSeason.total_received);
+
+  const showPodium = sortDir === 'desc' && sortKey !== 'name';
 
   return (
     <div id="panel-donations" role="tabpanel" aria-labelledby="tab-btn-donations" className="tab-panel">
@@ -263,61 +266,82 @@ export function DonationsTab({
                 </tr>
               </thead>
               <tbody>
-                {sortedRows.map((row) => (
-                  <tr
-                    key={row.tag}
-                    className="clickable"
-                    onClick={() => onSelectMember(row.tag)}
-                  >
-                    <td>
-                      <button
-                        type="button"
-                        className="member-cell-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectMember(row.tag);
-                        }}
-                      >
-                        <span className="member-name-text">{row.name}</span>
-                        <span className="member-sub-meta">
-                          {formatRoleShort(row.role)}
-                          {row.status === 'INATIVO' && (
-                            <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
-                              Inativo
+                {sortedRows.map((row, idx) => {
+                  const hasPositiveMetric =
+                    sortKey === 'donations'
+                      ? row.donations > 0
+                      : sortKey === 'received'
+                        ? row.received > 0
+                        : sortKey === 'netBalance'
+                          ? row.netBalance > 0
+                          : row.ratioSort > 0;
+                  const podiumRank =
+                    showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
+                  return (
+                    <tr
+                      key={row.tag}
+                      className={`clickable${podiumRank === 1 ? ' is-podium-1' : ''}`}
+                      onClick={() => onSelectMember(row.tag)}
+                    >
+                      <td>
+                        <button
+                          type="button"
+                          className="member-cell-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectMember(row.tag);
+                          }}
+                        >
+                          {showPodium && (
+                            <span className="table-rank-slot">
+                              {podiumRank ? (
+                                <PodiumBadge rank={podiumRank} size="sm" />
+                              ) : (
+                                <span className="table-rank-num">{idx + 1}</span>
+                              )}
                             </span>
                           )}
-                        </span>
-                      </button>
-                    </td>
-                    <td className="num">
-                      <div className="bar-cell">
-                        <span className="mono" style={{ fontWeight: 700, color: row.donations > 0 ? 'var(--gold-bright)' : 'var(--text-muted)' }}>
-                          {formatInt(row.donations)}
-                        </span>
-                        <div className="bar-track" aria-hidden="true">
-                          <div
-                            className="bar-fill"
-                            style={{ width: `${Math.min(100, (row.donations / maxDonation) * 100)}%` }}
-                          />
+                          <span className="member-name-text">{row.name}</span>
+                          <span className="member-sub-meta">
+                            {formatRoleShort(row.role)}
+                            {row.status === 'INATIVO' && (
+                              <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
+                                Inativo
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="num">
+                        <div className="bar-cell">
+                          <span className="mono" style={{ fontWeight: 700, color: row.donations > 0 ? 'var(--gold-bright)' : 'var(--text-muted)' }}>
+                            {formatInt(row.donations)}
+                          </span>
+                          <div className="bar-track" aria-hidden="true">
+                            <div
+                              className="bar-fill"
+                              style={{ width: `${Math.min(100, (row.donations / maxDonation) * 100)}%` }}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="num mono">{formatInt(row.received)}</td>
-                    <td
-                      className={`num mono ${
-                        row.netBalance > 0
-                          ? 'text-emerald'
-                          : row.netBalance < 0
-                            ? 'text-crimson'
-                            : ''
-                      }`}
-                      style={{ fontWeight: 700 }}
-                    >
-                      {formatSignedInt(row.netBalance)}
-                    </td>
-                    <td className="num mono">{formatRatio(row.donations, row.received)}</td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="num mono">{formatInt(row.received)}</td>
+                      <td
+                        className={`num mono ${
+                          row.netBalance > 0
+                            ? 'text-emerald'
+                            : row.netBalance < 0
+                              ? 'text-crimson'
+                              : ''
+                        }`}
+                        style={{ fontWeight: 700 }}
+                      >
+                        {formatSignedInt(row.netBalance)}
+                      </td>
+                      <td className="num mono">{formatRatio(row.donations, row.received)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot id="donations-table-footer">
                 <tr>

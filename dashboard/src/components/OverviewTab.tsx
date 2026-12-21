@@ -2,6 +2,7 @@ import { AlertTriangle, Award, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ClanSummary, GlobalFilters, HistoryPoint, Member, WeekMeta } from '../types/dashboard';
 import { formatDecimal, formatInt, formatPct, formatRoleShort, getScoreTier } from '../utils/format';
+import { PodiumBadge, TownHallBadge } from './CocIcons';
 import { HeadcountTurnoverChart } from './HeadcountTurnoverChart';
 import { KpiCard } from './KpiCard';
 import { WeeklyHealthChart } from './WeeklyHealthChart';
@@ -221,18 +222,33 @@ export function OverviewTab({
                   key={m.tag}
                   id={`top5-member-${idx + 1}`}
                   type="button"
-                  className="rank-item"
+                  className={`rank-item${idx === 0 ? ' is-rank-1' : ''}`}
                   onClick={() => onSelectMember(m.tag)}
                 >
                   <div className="rank-left">
-                    <span className={`rank-pos pos-${idx + 1}`}>{idx + 1}</span>
+                    {idx < 3 ? (
+                      <PodiumBadge rank={(idx + 1) as 1 | 2 | 3} size="md" />
+                    ) : (
+                      <span className="rank-pos">{idx + 1}</span>
+                    )}
                     <div className="rank-info">
                       <div className="rank-name">{m.name}</div>
                       <div className="rank-meta">
-                        {formatRoleShort(m.role)}
-                        {m.town_hall_level !== null ? ` • CV ${m.town_hall_level}` : ''}
-                        {' • '}
-                        <span className="mono">{m.days_in_clan_total}d</span> no clã
+                        <span className="rank-meta-group">
+                          <span>{formatRoleShort(m.role)}</span>
+                          {m.town_hall_level !== null && (
+                            <>
+                              <span aria-hidden="true">•</span>
+                              <TownHallBadge level={m.town_hall_level} compact />
+                            </>
+                          )}
+                        </span>
+                        <span className="rank-meta-sep" aria-hidden="true">
+                          •
+                        </span>
+                        <span>
+                          <span className="mono">{m.days_in_clan_total}d</span> no clã
+                        </span>
                       </div>
                     </div>
                   </div>

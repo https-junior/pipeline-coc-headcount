@@ -113,8 +113,11 @@ a:hover {
 /* Header */
 .site-header {
   position: relative;
-  border-bottom: 1px solid var(--border-subtle);
-  background: rgba(11, 14, 20, 0.88);
+  border-bottom: 1px solid rgba(229, 181, 79, 0.16);
+  background-color: rgba(11, 14, 20, 0.9);
+  background-image:
+    radial-gradient(ellipse 42% 130% at 14% 50%, rgba(229, 181, 79, 0.1), transparent 72%),
+    radial-gradient(ellipse 65% 95% at 50% -25%, rgba(242, 201, 107, 0.065), transparent 68%);
   backdrop-filter: blur(12px);
 }
 
@@ -142,15 +145,57 @@ a:hover {
 }
 
 .clan-emblem {
-  width: 48px;
-  height: 48px;
+  position: relative;
+  overflow: hidden;
+  width: 50px;
+  height: 50px;
   flex-shrink: 0;
   border-radius: var(--radius-md);
-  background: linear-gradient(160deg, #1b2434 0%, #10151f 100%);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--inset-highlight), 0 6px 18px rgba(0, 0, 0, 0.35);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(242, 201, 107, 0.12), transparent 60%),
+    linear-gradient(160deg, #1d2638 0%, #0f141e 100%);
+  border: 1px solid rgba(229, 181, 79, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.14),
+    0 6px 18px rgba(0, 0, 0, 0.4),
+    0 0 16px rgba(229, 181, 79, 0.1);
   display: grid;
   place-items: center;
+}
+
+.clan-emblem::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 241, 189, 0.28) 50%,
+    transparent 65%
+  );
+  transform: translateX(-140%);
+  animation: cocGoldShimmer 5.6s ease-in-out infinite;
+}
+
+@keyframes cocGoldShimmer {
+  0%,
+  58% {
+    transform: translateX(-140%);
+    opacity: 0;
+  }
+  64% {
+    opacity: 1;
+  }
+  88% {
+    transform: translateX(140%);
+    opacity: 1;
+  }
+  92%,
+  100% {
+    transform: translateX(140%);
+    opacity: 0;
+  }
 }
 
 .clan-title-group {
@@ -732,16 +777,6 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  animation: panelFade 180ms ease-out;
-}
-
-@keyframes panelFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* Surface Panels */
@@ -1190,9 +1225,19 @@ a:hover {
   transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
+.rank-item.is-rank-1 {
+  border-color: rgba(229, 181, 79, 0.24);
+  background: linear-gradient(90deg, rgba(229, 181, 79, 0.065) 0%, var(--bg-sunken) 58%);
+}
+
 .rank-item:hover {
   background: var(--bg-hover);
   border-color: var(--border-strong);
+}
+
+.rank-item.is-rank-1:hover {
+  border-color: rgba(229, 181, 79, 0.42);
+  background: linear-gradient(90deg, rgba(229, 181, 79, 0.11) 0%, var(--bg-hover) 58%);
 }
 
 .rank-left {
@@ -1236,6 +1281,151 @@ a:hover {
   background: var(--crimson-soft);
 }
 
+/* Thematic Podium Shields (1st gold shimmer, 2nd silver static, 3rd bronze static) */
+.podium-badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.podium-md {
+  width: 26px;
+  height: 26px;
+}
+
+.podium-sm {
+  width: 22px;
+  height: 22px;
+}
+
+.podium-shield-svg {
+  grid-area: 1 / 1;
+  display: block;
+}
+
+.podium-rank-num {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  margin-top: 1px;
+}
+
+.podium-md .podium-rank-num {
+  font-size: 0.74rem;
+}
+
+.podium-sm .podium-rank-num {
+  font-size: 0.68rem;
+}
+
+.podium-badge.rank-1 {
+  filter: drop-shadow(0 0 6px rgba(229, 181, 79, 0.3));
+}
+
+.podium-badge.rank-1 .podium-rank-num {
+  color: #1d1404;
+  margin-top: 2px;
+}
+
+.podium-badge.rank-1::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: polygon(50% 13%, 86% 24%, 86% 52%, 74% 76%, 50% 95%, 26% 76%, 14% 52%, 14% 24%);
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 246, 204, 0.62) 50%,
+    transparent 62%
+  );
+  background-size: 320% 100%;
+  background-repeat: no-repeat;
+  background-position: 100% 0;
+  animation: cocShieldShimmer 5.6s ease-in-out infinite;
+}
+
+@keyframes cocShieldShimmer {
+  0%,
+  58% {
+    background-position: 100% 0;
+    opacity: 0;
+  }
+  64% {
+    opacity: 1;
+  }
+  88% {
+    background-position: 0% 0;
+    opacity: 1;
+  }
+  92%,
+  100% {
+    background-position: 0% 0;
+    opacity: 0;
+  }
+}
+
+.podium-badge.rank-2 .podium-rank-num {
+  color: #101720;
+}
+
+.podium-badge.rank-3 .podium-rank-num {
+  color: #1d1007;
+}
+
+/* Town Hall (CV) Badges — strictly static, obsidian/emerald/steel/bronze tiers */
+.th-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.th-badge-compact {
+  gap: 3px;
+  padding: 1px 5px;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.th-tier-17 {
+  color: #f5cf72;
+  background: rgba(229, 181, 79, 0.15);
+  border-color: rgba(229, 181, 79, 0.38);
+}
+
+.th-tier-15 {
+  color: #5cd6a2;
+  background: rgba(46, 196, 134, 0.14);
+  border-color: rgba(46, 196, 134, 0.34);
+}
+
+.th-tier-13 {
+  color: #7eb8ff;
+  background: rgba(88, 166, 255, 0.14);
+  border-color: rgba(88, 166, 255, 0.34);
+}
+
+.th-tier-12 {
+  color: #daa877;
+  background: rgba(217, 130, 43, 0.13);
+  border-color: rgba(217, 130, 43, 0.3);
+}
+
 .rank-info {
   min-width: 0;
 }
@@ -1245,12 +1435,35 @@ a:hover {
   color: var(--text-primary);
   font-size: 0.88rem;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rank-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  margin-top: 2px;
   font-size: 0.74rem;
   color: var(--text-secondary);
+}
+
+.rank-meta-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .rank-meta {
+    column-gap: 8px;
+  }
+
+  .rank-meta-sep {
+    display: none;
+  }
 }
 
 .rank-right {
@@ -1581,8 +1794,20 @@ a:hover {
   cursor: pointer;
 }
 
+.data-table tbody tr.is-podium-1 td {
+  background: rgba(229, 181, 79, 0.045);
+}
+
+.data-table tbody tr.is-podium-1 td:first-child {
+  box-shadow: inset 2px 0 0 rgba(229, 181, 79, 0.65);
+}
+
 .data-table tbody tr:hover td {
   background: rgba(255, 255, 255, 0.03);
+}
+
+.data-table tbody tr.is-podium-1:hover td {
+  background: rgba(229, 181, 79, 0.08);
 }
 
 .data-table tbody td {
@@ -1618,6 +1843,23 @@ a:hover {
   white-space: nowrap;
 }
 
+.table-rank-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.table-rank-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .member-cell-btn:hover .member-name-text {
   color: var(--gold-bright);
 }
@@ -1648,6 +1890,23 @@ a:hover {
   font-family: var(--font-mono);
   font-size: 0.73rem;
   color: var(--text-muted);
+}
+
+.coc-inline-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.coc-inline-metric-end {
+  justify-content: flex-end;
+}
+
+.coc-inline-icon {
+  display: block;
+  flex-shrink: 0;
 }
 
 .muted-dash {
@@ -2016,7 +2275,6 @@ a:hover {
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: flex-end;
-  animation: fadeBackdrop 160ms ease-out;
 }
 
 .overlay-backdrop.centered {
@@ -2025,13 +2283,15 @@ a:hover {
   padding: 16px;
 }
 
-@keyframes fadeBackdrop {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.drawer-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drawer-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .drawer-panel {
@@ -2044,18 +2304,13 @@ a:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slideIn 200ms cubic-bezier(0.2, 0.75, 0.2, 1);
+  transform: translateX(100%);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-@keyframes slideIn {
-  from {
-    transform: translateX(28px);
-    opacity: 0.7;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+.drawer-backdrop.is-open .drawer-panel {
+  transform: translateX(0);
 }
 
 .drawer-header {
@@ -2212,18 +2467,6 @@ a:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: modalPop 180ms ease-out;
-}
-
-@keyframes modalPop {
-  from {
-    transform: translateY(8px) scale(0.98);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
 }
 
 .modal-header {
@@ -2325,7 +2568,7 @@ a:hover {
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--border-subtle);
-  padding: 18px 0;
+  padding: 18px 0 20px;
   font-size: 0.76rem;
   color: var(--text-muted);
 }
@@ -2344,6 +2587,27 @@ a:hover {
   }
 }
 
+.footer-disclaimer {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: rgba(164, 176, 195, 0.7);
+}
+
+.footer-disclaimer-link {
+  color: rgba(242, 201, 107, 0.85);
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 201, 107, 0.35);
+  text-underline-offset: 2px;
+}
+
+.footer-disclaimer-link:hover {
+  color: var(--gold-bright);
+  text-decoration-color: var(--gold-bright);
+}
+
 .text-emerald {
   color: var(--emerald);
 }
@@ -2354,4 +2618,17 @@ a:hover {
 
 .text-gold {
   color: var(--gold-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clan-emblem::after,
+  .podium-badge.rank-1::after,
+  .skeleton-box {
+    animation: none !important;
+  }
+
+  .drawer-backdrop,
+  .drawer-backdrop .drawer-panel {
+    transition: none !important;
+  }
 }

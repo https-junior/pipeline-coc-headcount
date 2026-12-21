@@ -1,6 +1,7 @@
 import { Flame, Info, Shield, Trophy } from 'lucide-react';
 import type { ClanSummary } from '../types/dashboard';
 import { formatDateBR, formatDateTimeBR, formatInt } from '../utils/format';
+import { ClanEmblemIcon } from './CocIcons';
 
 interface HeaderProps {
   summary: ClanSummary;
@@ -15,18 +16,7 @@ export function Header({ summary, generatedAt, onOpenFormula }: HeaderProps) {
         <div className="header-inner">
           <div className="clan-identity">
             <div className="clan-emblem" aria-hidden="true">
-              <svg width="30" height="30" viewBox="0 0 64 64" fill="none">
-                <path
-                  d="M32 6L52 13.5V30C52 43.2 43.2 53.6 32 58.4C20.8 53.6 12 43.2 12 30V13.5L32 6Z"
-                  fill="#121722"
-                  stroke="#E5B54F"
-                  strokeWidth="3.2"
-                />
-                <path
-                  d="M32 18L36 26.8L45.5 27.9L38.4 34.4L40.3 43.8L32 39L23.7 43.8L25.6 34.4L18.5 27.9L28 26.8L32 18Z"
-                  fill="#E5B54F"
-                />
-              </svg>
+              <ClanEmblemIcon size={36} />
             </div>
             <div className="clan-title-group">
               <div className="clan-name-row">

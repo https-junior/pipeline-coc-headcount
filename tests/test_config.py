@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from datetime import timezone
 from zoneinfo import ZoneInfo
 
@@ -20,15 +21,23 @@ from src.config import (
 def test_fallbacks_hardcoded_foram_removidos():
     assert not hasattr(config_mod, "DEFAULT_SPREADSHEET_ID")
     assert not hasattr(config_mod, "DEFAULT_CLAN_TAG")
+    assert not hasattr(config_mod, "DEFAULT_GCP_CREDENTIALS_PATH")
+    assert not hasattr(config_mod, "DEFAULT_DATABASE_URL")
+
+    field_names = {f.name for f in fields(PipelineConfig)}
+    assert "database_url" in field_names
+    assert "gcp_credentials_json" not in field_names
+    assert "gcp_credentials_path" not in field_names
+    assert "spreadsheet_id" not in field_names
 
 
 @pytest.mark.parametrize(
     ("env", "faltantes"),
     [
-        ({}, ["SPREADSHEET_ID", "CLAN_TAG"]),
-        ({"SPREADSHEET_ID": "   ", "CLAN_TAG": ""}, ["SPREADSHEET_ID", "CLAN_TAG"]),
-        ({"CLAN_TAG": "#ABC123"}, ["SPREADSHEET_ID"]),
-        ({"SPREADSHEET_ID": "SHEET_OK"}, ["CLAN_TAG"]),
+        ({}, ["DATABASE_URL", "CLAN_TAG"]),
+        ({"DATABASE_URL": "   ", "CLAN_TAG": ""}, ["DATABASE_URL", "CLAN_TAG"]),
+        ({"CLAN_TAG": "#ABC123"}, ["DATABASE_URL"]),
+        ({"DATABASE_URL": "postgresql://u:p@host/db"}, ["CLAN_TAG"]),
     ],
 )
 def test_load_config_falha_sem_variaveis_obrigatorias(env, faltantes):
@@ -37,17 +46,19 @@ def test_load_config_falha_sem_variaveis_obrigatorias(env, faltantes):
     msg = str(exc_info.value)
     for var in faltantes:
         assert var in msg
-    assert "Settings → Secrets and variables → Actions → Variables" in msg
+    assert "Settings → Secrets and variables → Actions" in msg
+    assert "Secrets" in msg
+    assert "Variables" in msg
     assert ".env" in msg
 
 
 @pytest.mark.parametrize("tz_env", [None, "", "   "])
 def test_load_config_timezone_padrao_sao_paulo(tz_env):
-    env = {"SPREADSHEET_ID": "SHEET_ID_TEST", "CLAN_TAG": "abc123"}
+    env = {"DATABASE_URL": "  postgresql://u:p@host/db  ", "CLAN_TAG": "abc123"}
     if tz_env is not None:
         env["TIMEZONE"] = tz_env
     cfg = load_config(env)
-    assert cfg.spreadsheet_id == "SHEET_ID_TEST"
+    assert cfg.database_url == "postgresql://u:p@host/db"
     assert cfg.clan_tag == "#ABC123"
     assert cfg.timezone_name == DEFAULT_TIMEZONE_NAME == "America/Sao_Paulo"
     assert cfg.tz == ZoneInfo("America/Sao_Paulo")
@@ -57,7 +68,7 @@ def test_load_config_timezone_padrao_sao_paulo(tz_env):
 def test_load_config_timezone_customizado(tz_name):
     cfg = load_config(
         {
-            "SPREADSHEET_ID": "SHEET_ID_TEST",
+            "DATABASE_URL": "postgresql://u:p@host/db",
             "CLAN_TAG": "#XYZ999",
             "TIMEZONE": tz_name,
         }
@@ -72,7 +83,7 @@ def test_load_config_e_pipeline_config_rejeitam_timezone_invalido(tz_invalido):
     with pytest.raises(ValueError, match=tz_invalido):
         load_config(
             {
-                "SPREADSHEET_ID": "SHEET_ID_TEST",
+                "DATABASE_URL": "postgresql://u:p@host/db",
                 "CLAN_TAG": "#XYZ999",
                 "TIMEZONE": tz_invalido,
             }
@@ -82,12 +93,41 @@ def test_load_config_e_pipeline_config_rejeitam_timezone_invalido(tz_invalido):
         PipelineConfig(
             supercell_email="bot@example.com",
             supercell_password="secret",
-            gcp_credentials_json=None,
-            gcp_credentials_path="credenciais.json",
-            spreadsheet_id="SHEET_ID_TEST",
+            database_url="postgresql://u:p@host/db",
             clan_tag="#XYZ999",
             timezone_name=tz_invalido,
         )
+
+
+def test_pipeline_config_rejeita_database_url_vazio_e_oculta_no_repr():
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        PipelineConfig(
+            supercell_email="bot@example.com",
+            supercell_password="supercell-password-secret",
+            database_url="   ",
+            clan_tag="#XYZ999",
+        )
+
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        PipelineConfig(
+            supercell_email="bot@example.com",
+            supercell_password="supercell-password-secret",
+            database_url=None,  # type: ignore[arg-type]
+            clan_tag="#XYZ999",
+        )
+
+    db_url = "postgresql://neon_user:super_secret_pg_pass@ep-demo.aws.neon.tech/neondb"
+    cfg = PipelineConfig(
+        supercell_email="bot@example.com",
+        supercell_password="supercell-password-secret",
+        database_url=f"  {db_url}  ",
+        clan_tag="#XYZ999",
+    )
+    assert cfg.database_url == db_url
+    cfg_repr = repr(cfg)
+    assert db_url not in cfg_repr
+    assert "super_secret_pg_pass" not in cfg_repr
+    assert "supercell-password-secret" not in cfg_repr
 
 
 def test_resolver_timezone_tipos_e_erros():

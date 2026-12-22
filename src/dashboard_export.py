@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, tzinfo
 import json
 from pathlib import Path
 from typing import Any
@@ -11,7 +11,7 @@ from typing import Any
 import pandas as pd
 
 from src.analytics import AnalyticalDatasets
-from src.config import DEFAULT_DASHBOARD_JSON_PATH, FUSO_BR, HealthScoreConfig
+from src.config import DEFAULT_DASHBOARD_JSON_PATH, HealthScoreConfig, resolver_timezone
 
 
 def _clean_value(value: Any, *, kind: str) -> Any:
@@ -157,14 +157,19 @@ def construir_dashboard_payload(
     health_config: HealthScoreConfig | None = None,
     generated_at: datetime | None = None,
     clan_badge_path: str = "",
+    tz: tzinfo | str | None = None,
 ) -> dict[str, Any]:
     """Monta o dicionário serializável do dashboard sem qualquer dado sensível."""
     cfg = health_config or HealthScoreConfig()
-    agora = (
-        generated_at.astimezone(FUSO_BR)
-        if generated_at is not None
-        else datetime.now(FUSO_BR)
-    )
+    tz_obj = resolver_timezone(tz)
+    if generated_at is not None:
+        agora = (
+            generated_at.replace(tzinfo=tz_obj)
+            if generated_at.tzinfo is None
+            else generated_at.astimezone(tz_obj)
+        )
+    else:
+        agora = datetime.now(tz_obj)
 
     members = _df_to_snake_records(analytical.dim_membros, _MEMBERS_SPEC)
     weekly_matrix = _df_to_snake_records(analytical.fato_semanal, _WEEKLY_SPEC)
@@ -262,6 +267,7 @@ def exportar_dashboard_json(
     output_path: str | Path = DEFAULT_DASHBOARD_JSON_PATH,
     generated_at: datetime | None = None,
     badge_path: str | Path | None = None,
+    tz: tzinfo | str | None = None,
 ) -> Path:
     """Serializa e grava o dashboard JSON de forma compacta e estrita (allow_nan=False)."""
     destino = Path(output_path)
@@ -277,6 +283,7 @@ def exportar_dashboard_json(
         health_config=health_config,
         generated_at=generated_at,
         clan_badge_path=clan_badge_rel,
+        tz=tz,
     )
     destino.parent.mkdir(parents=True, exist_ok=True)
     conteudo = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))

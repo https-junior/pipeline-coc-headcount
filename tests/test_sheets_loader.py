@@ -231,3 +231,58 @@ def test_ler_abas_brutas_e_materializar_modelo_e_limpar_filtro(
     # Segunda limpeza de filtro é no-op
     assert limpar_filtro_basico_aba(spreadsheet, ABA_DADOS) is False
 
+
+def test_carregar_datasets_cria_aba_dados_automaticamente_e_idempotente(
+    sample_clan_payload,
+    sample_players_payload,
+):
+    datasets = _make_datasets(sample_clan_payload, sample_players_payload, day=21)
+    spreadsheet = FakeSpreadsheet({"Página1": FakeWorksheet("Página1")})
+    gc = FakeGspreadClient({"NEW_SHEET_ID": spreadsheet})
+
+    resultado = carregar_datasets_no_sheets(datasets, spreadsheet_id="NEW_SHEET_ID", gc=gc)
+
+    assert resultado == {
+        ABA_DADOS: True,
+        ABA_SNAPSHOTS_ENRIQUECIDOS: True,
+        ABA_CLA_META_RAW: True,
+    }
+    assert ABA_DADOS in spreadsheet.worksheets
+    ws_dados = spreadsheet.worksheets[ABA_DADOS]
+    assert ws_dados.rows[0] == DADOS_COLUMNS
+    assert len(ws_dados.rows) == 4  # cabeçalho + 3 membros
+    assert ws_dados.append_calls[0][1] == "RAW"
+    assert spreadsheet.worksheets[ABA_SNAPSHOTS_ENRIQUECIDOS].rows[0] == SNAPSHOTS_ENRIQUECIDOS_COLUMNS
+    assert spreadsheet.worksheets[ABA_CLA_META_RAW].rows[0] == CLA_META_RAW_COLUMNS
+
+    # Reexecução no mesmo dia é idempotente em todas as 3 abas (incluindo DADOS)
+    repetido = carregar_datasets_no_sheets(datasets, spreadsheet_id="NEW_SHEET_ID", gc=gc)
+    assert repetido == {
+        ABA_DADOS: False,
+        ABA_SNAPSHOTS_ENRIQUECIDOS: False,
+        ABA_CLA_META_RAW: False,
+    }
+    assert len(ws_dados.rows) == 4
+
+
+def test_ler_abas_brutas_em_planilha_nova_retorna_dataframes_vazios_e_valida_cabecalho():
+    from src.analytics import modelar_dados_analiticos
+    from src.sheets_loader import ler_abas_brutas
+
+    planilha_nova = FakeSpreadsheet({"Página1": FakeWorksheet("Página1")})
+    df_dados, df_snaps, df_meta = ler_abas_brutas(planilha_nova)
+
+    assert df_dados.empty and df_dados.columns.tolist() == DADOS_COLUMNS
+    assert df_snaps.empty and df_snaps.columns.tolist() == SNAPSHOTS_ENRIQUECIDOS_COLUMNS
+    assert df_meta.empty and df_meta.columns.tolist() == CLA_META_RAW_COLUMNS
+
+    analytical = modelar_dados_analiticos(df_dados, df_snaps, df_meta)
+    assert analytical.dim_membros.empty
+    assert analytical.fato_semanal.empty
+    assert analytical.fato_eventos.empty
+    assert analytical.resumo_cla.empty
+
+    # Se DADOS existir com cabeçalho divergente, validação estrita continua bloqueando
+    planilha_invalida = FakeSpreadsheet({ABA_DADOS: FakeWorksheet(ABA_DADOS, rows=[["ERRADO"]])})
+    with pytest.raises(HeaderValidationError, match="DADOS"):
+        ler_abas_brutas(planilha_invalida)

@@ -532,3 +532,95 @@ def test_run_pipeline_baixa_brasao_e_tolera_falha_sem_derrubar(sample_clan_paylo
     assert portal_session.closed is True
 
 
+def test_run_pipeline_planilha_nova_cria_dados_e_propaga_timezone(
+    sample_clan_payload,
+    sample_players_payload,
+    tmp_path,
+):
+    import json
+    from src.config import ABA_DADOS, ABA_DIM_MEMBROS
+    from src.pipeline import run_modeling
+    from src.sheets_loader import carregar_datasets_no_sheets
+    from tests.conftest import FakeGspreadClient, FakeSpreadsheet
+
+    portal_session = DummySession()
+    revoke_calls = []
+    spreadsheet = FakeSpreadsheet({})
+    gc = FakeGspreadClient({"NEW_SHEET": spreadsheet})
+    cfg = PipelineConfig(
+        supercell_email="bot@example.com",
+        supercell_password="secret",
+        gcp_credentials_json='{"type": "service_account"}',
+        gcp_credentials_path="credenciais.json",
+        spreadsheet_id="NEW_SHEET",
+        clan_tag="#2C8UR0G0L",
+        http_timeout=5.0,
+        http_max_retries=2,
+        http_backoff_factor=0.0,
+        timezone_name="Europe/Lisbon",
+    )
+
+    class FakeCoC:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def get_clan(self):
+            return sample_clan_payload
+
+        def get_current_war(self):
+            return {"state": "notInWar"}
+
+        def get_league_group(self):
+            return None
+
+        def get_cwl_wars(self, grupo):
+            return []
+
+        def get_capital_raid_seasons(self, limit=1):
+            return None
+
+        def get_players(self, tags):
+            return sample_players_payload
+
+    def fake_auth(*args, **kwargs):
+        return ChaveTemporaria(token="tok-pt", key_id="key-pt", session=portal_session)
+
+    def fake_revoke(session, key_id, **kwargs):
+        revoke_calls.append((session, key_id))
+        return True
+
+    def fake_loader(datasets, **kwargs):
+        return carregar_datasets_no_sheets(datasets, gc=gc, **kwargs)
+
+    def fake_model(config_arg, **kwargs):
+        return run_modeling(config_arg, gc=gc, **kwargs)
+
+    json_out = tmp_path / "dashboard.json"
+    dt_utc = datetime(2026, 7, 15, 23, 30, 0, tzinfo=timezone.utc)
+    res = run_pipeline(
+        cfg,
+        now_dt=dt_utc,
+        auth_fn=fake_auth,
+        revoke_fn=fake_revoke,
+        coc_client_cls=FakeCoC,
+        badge_download_fn=lambda *a, **kw: None,
+        sheets_loader_fn=fake_loader,
+        modeling_fn=fake_model,
+        dashboard_path=str(json_out),
+    )
+
+    assert res["coleta"][ABA_DADOS] is True
+    assert ABA_DADOS in spreadsheet.worksheets
+    assert ABA_DIM_MEMBROS in spreadsheet.worksheets
+    assert spreadsheet.worksheets[ABA_DADOS].rows[1][-1] == "2026-07-16 00:30:00"
+    payload = json.loads(json_out.read_text(encoding="utf-8"))
+    assert payload["generated_at"] == "2026-07-16T00:30:00+01:00"
+    assert payload["clan_summary"]["date_start"] == "2026-07-16"
+    assert revoke_calls == [(portal_session, "key-pt")]
+    assert portal_session.closed is True

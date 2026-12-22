@@ -432,3 +432,51 @@ def test_health_score_redistribuicao_limites_e_semana_incompleta():
     assert float(w50_b["HEALTH_SCORE_SEMANAL"]) == 75.0
     assert float(dim.loc["#BBB", "HEALTH_SCORE_ATUAL"]) == 75.0
     assert all(0.0 <= float(s) <= 100.0 for s in res.fato_semanal["HEALTH_SCORE_SEMANAL"].tolist())
+
+
+def test_modelar_dados_analiticos_respeita_timezone_em_timestamps_api():
+    dados = pd.DataFrame(
+        [
+            _dados_row(tag="#AAA", wa=2, ws=6, wd=200, ca=6, cg=12000, data_coleta="2026-07-17 12:00:00"),
+        ],
+        columns=DADOS_COLUMNS,
+    )
+    snaps = pd.DataFrame(
+        [
+            _snap_row(
+                data_coleta="2026-07-17 12:00:00",
+                data_tratada="2026-07-17",
+                tag="#AAA",
+                guerra_estado="warEnded",
+                guerra_end_time="20260717T233000.000Z",
+                escalado_guerra=1,
+                guerra_limite=2,
+                capital_start_time="20260717T013000.000Z",
+                capital_estado="ongoing",
+                capital_limite=6,
+            )
+        ],
+        columns=SNAPSHOTS_ENRIQUECIDOS_COLUMNS,
+    )
+
+    # America/Sao_Paulo (UTC-3): 2026-07-17T23:30Z -> 2026-07-17; 2026-07-17T01:30Z -> 2026-07-16
+    res_br = modelar_dados_analiticos(dados, snaps)
+    war_br = res_br.fato_eventos[res_br.fato_eventos["TIPO_EVENTO"] == "GUERRA"].iloc[0]
+    cap_br = res_br.fato_eventos[res_br.fato_eventos["TIPO_EVENTO"] == "CAPITAL"].iloc[0]
+    assert war_br["DATA_FIM"] == "2026-07-17"
+    assert cap_br["EVENTO_ID"] == "CAPITAL_2026-07-16"
+
+    # UTC: ambas permanecem em 2026-07-17
+    res_utc = modelar_dados_analiticos(dados, snaps, tz="UTC")
+    war_utc = res_utc.fato_eventos[res_utc.fato_eventos["TIPO_EVENTO"] == "GUERRA"].iloc[0]
+    cap_utc = res_utc.fato_eventos[res_utc.fato_eventos["TIPO_EVENTO"] == "CAPITAL"].iloc[0]
+    assert war_utc["DATA_FIM"] == "2026-07-17"
+    assert cap_utc["EVENTO_ID"] == "CAPITAL_2026-07-17"
+
+    # Europe/Lisbon (WEST UTC+1 em julho): 2026-07-17T23:30Z -> 2026-07-18; 2026-07-17T01:30Z -> 2026-07-17
+    res_pt = modelar_dados_analiticos(dados, snaps, tz="Europe/Lisbon")
+    war_pt = res_pt.fato_eventos[res_pt.fato_eventos["TIPO_EVENTO"] == "GUERRA"].iloc[0]
+    cap_pt = res_pt.fato_eventos[res_pt.fato_eventos["TIPO_EVENTO"] == "CAPITAL"].iloc[0]
+    assert war_pt["DATA_FIM"] == "2026-07-18"
+    assert cap_pt["EVENTO_ID"] == "CAPITAL_2026-07-17"
+

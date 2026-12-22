@@ -52,6 +52,7 @@ def run_modeling(
         df_snapshots,
         df_cla_meta,
         health_config=cfg.health_score,
+        tz=cfg.tz,
     )
 
     resultado: dict[str, Any] = {
@@ -89,6 +90,7 @@ def run_modeling(
             output_path=destino,
             generated_at=now_dt,
             badge_path=badge_destino,
+            tz=cfg.tz,
         )
         resultado["dashboard_json"] = str(caminho)
 
@@ -187,6 +189,7 @@ def run_pipeline(
             perfis_jogadores=perfis_jogadores,
             clan_tag=cfg.clan_tag,
             data_coleta_dt=now_dt,
+            tz=cfg.tz,
         )
 
         logger.info("Enviando carga bruta para o Google Sheets...")

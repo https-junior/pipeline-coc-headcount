@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 import re
 from typing import Any
 
@@ -14,10 +14,10 @@ from src.config import (
     DIM_MEMBROS_COLUMNS,
     FATO_EVENTOS_COLUMNS,
     FATO_SEMANAL_COLUMNS,
-    FUSO_BR,
     HealthScoreConfig,
     RESUMO_CLA_COLUMNS,
     normalizar_tag,
+    resolver_timezone,
 )
 from src.transformer import calcular_taxa_doacao
 
@@ -56,8 +56,12 @@ def _extrair_data_iso(valor: Any) -> str | None:
     return None
 
 
-def _parse_coc_datetime_to_brt_date(valor: Any) -> str | None:
-    """Converte timestamp da API Clash of Clans (ex: 20261218T070000.000Z) para data YYYY-MM-DD em BRT."""
+def _parse_coc_datetime_to_date(
+    valor: Any,
+    *,
+    tz: tzinfo | str | None = None,
+) -> str | None:
+    """Converte timestamp da API Clash of Clans (ex: 20261218T070000.000Z) para data YYYY-MM-DD no fuso configurado."""
     texto = str(valor or "").strip()
     if not texto:
         return None
@@ -65,7 +69,7 @@ def _parse_coc_datetime_to_brt_date(valor: Any) -> str | None:
     if match:
         ano, mes, dia, hora, minuto, segundo = (int(g) for g in match.groups())
         dt_utc = datetime(ano, mes, dia, hora, minuto, segundo, tzinfo=timezone.utc)
-        return dt_utc.astimezone(FUSO_BR).strftime("%Y-%m-%d")
+        return dt_utc.astimezone(resolver_timezone(tz)).strftime("%Y-%m-%d")
     return _extrair_data_iso(texto)
 
 
@@ -347,6 +351,8 @@ def _reconstruir_guerras(
     dates: list[str],
     records_by_date: dict[str, dict[str, dict[str, Any]]],
     snaps_by_date: dict[str, dict[str, dict[str, Any]]],
+    *,
+    tz: tzinfo | str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, int]], dict[str, bool]]:
     """Reconstrói guerras regulares deduplicadas, ignorando dias em 'preparation'/'notInWar'."""
     events: dict[str, dict[str, Any]] = {}
@@ -525,7 +531,7 @@ def _reconstruir_guerras(
             continue
         data_inicio = ev["first_date"]
         data_fim = (
-            _parse_coc_datetime_to_brt_date(ev["end_time"]) or ev["last_change_date"]
+            _parse_coc_datetime_to_date(ev["end_time"], tz=tz) or ev["last_change_date"]
             if ev["end_time"]
             else ev["last_change_date"]
         )
@@ -782,6 +788,8 @@ def _reconstruir_capital(
     records_by_date: dict[str, dict[str, dict[str, Any]]],
     snaps_by_date: dict[str, dict[str, dict[str, Any]]],
     health_config: HealthScoreConfig,
+    *,
+    tz: tzinfo | str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, int]]]:
     """Reconstrói finais de semana de Capital deduplicados (unificando backfill e CAPITAL_START_TIME)."""
     events: dict[str, dict[str, Any]] = {}
@@ -803,7 +811,7 @@ def _reconstruir_capital(
 
         dt = date.fromisoformat(d)
         if cap_start_time:
-            raid_friday = _parse_coc_datetime_to_brt_date(cap_start_time) or d
+            raid_friday = _parse_coc_datetime_to_date(cap_start_time, tz=tz) or d
             origem = "OFICIAL"
         else:
             origem = "BACKFILL"
@@ -1255,9 +1263,11 @@ def modelar_dados_analiticos(
     df_cla_meta: pd.DataFrame | None = None,
     *,
     health_config: HealthScoreConfig | None = None,
+    tz: tzinfo | str | None = None,
 ) -> AnalyticalDatasets:
     """Executa deduplicação, backfill retroativo, Health Score e monta as 4 abas analíticas."""
     cfg = health_config or HealthScoreConfig()
+    tz_obj = resolver_timezone(tz)
     snaps_by_date = _carregar_snapshots_por_data(df_snapshots)
     meta_by_date = _carregar_cla_meta_por_data(df_cla_meta)
     dates, records_by_date, latest_member_info = _carregar_dados_unidos(df_dados, snaps_by_date)
@@ -1388,13 +1398,13 @@ def modelar_dados_analiticos(
 
     # 1. Reconstrução e deduplicação de eventos
     war_events, weekly_war, day_war_active = _reconstruir_guerras(
-        dates, records_by_date, snaps_by_date
+        dates, records_by_date, snaps_by_date, tz=tz_obj
     )
     cwl_events, weekly_cwl, day_liga_active = _reconstruir_cwl(
         dates, records_by_date, snaps_by_date
     )
     cap_events, weekly_cap = _reconstruir_capital(
-        dates, records_by_date, snaps_by_date, cfg
+        dates, records_by_date, snaps_by_date, cfg, tz=tz_obj
     )
     (
         don_events,

@@ -201,7 +201,7 @@ def carregar_datasets_no_sheets(
             DADOS_COLUMN_TYPES,
             datasets.data_tratada,
             "DATA_COLETA",
-            criar_se_nao_existir=False,
+            criar_se_nao_existir=True,
         ),
         ABA_SNAPSHOTS_ENRIQUECIDOS: carregar_aba(
             planilha,
@@ -240,7 +240,7 @@ def ler_aba_como_dataframe(
     except gspread.WorksheetNotFound:
         if obrigatoria:
             raise
-        logger.info("Aba opcional '%s' não encontrada; retornando DataFrame vazio.", nome_aba)
+        logger.info("Aba '%s' não encontrada; retornando DataFrame vazio.", nome_aba)
         return pd.DataFrame(columns=expected_columns)
 
     try:
@@ -271,8 +271,8 @@ def ler_aba_como_dataframe(
 def ler_abas_brutas(
     planilha: Any,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Lê DADOS (obrigatória), SNAPSHOTS_ENRIQUECIDOS e CLA_META_RAW (opcionais)."""
-    df_dados = ler_aba_como_dataframe(planilha, ABA_DADOS, DADOS_COLUMNS, obrigatoria=True)
+    """Lê DADOS, SNAPSHOTS_ENRIQUECIDOS e CLA_META_RAW (retornando DataFrames vazios se ainda não existirem)."""
+    df_dados = ler_aba_como_dataframe(planilha, ABA_DADOS, DADOS_COLUMNS, obrigatoria=False)
     df_snapshots = ler_aba_como_dataframe(
         planilha,
         ABA_SNAPSHOTS_ENRIQUECIDOS,

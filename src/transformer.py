@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Any, Mapping
 
 import pandas as pd
@@ -11,9 +11,9 @@ import pandas as pd
 from src.config import (
     CLA_META_RAW_COLUMNS,
     DADOS_COLUMNS,
-    FUSO_BR,
     SNAPSHOTS_ENRIQUECIDOS_COLUMNS,
     normalizar_tag,
+    resolver_timezone,
 )
 
 MAPA_CARGOS: dict[str, str] = {
@@ -204,13 +204,22 @@ def transformar_tudo(
     perfis_jogadores: Mapping[str, dict | None] | None,
     clan_tag: str,
     data_coleta_dt: datetime | None = None,
+    tz: tzinfo | str | None = None,
 ) -> PipelineDatasets:
     """Constrói os DataFrames de DADOS, SNAPSHOTS_ENRIQUECIDOS e CLA_META_RAW."""
     member_list = dados_cla.get("memberList")
     if not member_list:
         raise ValueError("memberList do clã está vazio ou ausente.")
 
-    agora = data_coleta_dt.astimezone(FUSO_BR) if data_coleta_dt is not None else datetime.now(FUSO_BR)
+    tz_obj = resolver_timezone(tz)
+    if data_coleta_dt is not None:
+        agora = (
+            data_coleta_dt.replace(tzinfo=tz_obj)
+            if data_coleta_dt.tzinfo is None
+            else data_coleta_dt.astimezone(tz_obj)
+        )
+    else:
+        agora = datetime.now(tz_obj)
     data_coleta = agora.strftime("%Y-%m-%d %H:%M:%S")
     data_tratada = agora.strftime("%Y-%m-%d")
 

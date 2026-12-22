@@ -10,6 +10,7 @@ import {
   formatPct,
   formatRoleShort,
   formatShortDateBR,
+  formatWeekLabel,
   getScoreTier,
 } from '../utils/format';
 import { CapitalGoldIcon, WarStarIcon } from './CocIcons';
@@ -213,7 +214,7 @@ export function WeeklyTab({
             >
               {orderedWeeksDesc.map((w) => (
                 <option key={w.weekIso} value={w.weekIso}>
-                  {w.weekIso} ({formatShortDateBR(w.weekStart)}–{formatShortDateBR(w.weekEnd)})
+                  {formatWeekLabel(w.weekIso)} ({formatShortDateBR(w.weekStart)}–{formatShortDateBR(w.weekEnd)})
                   {w.isInProgress ? ' • em andamento' : w.isPartial ? ' • parcial' : ''}
                   {w.weekIso === defaultWeekIso ? ' • consolidada' : ''}
                 </option>
@@ -269,7 +270,7 @@ export function WeeklyTab({
                   className="link-btn mono"
                   onClick={() => setSelectedWeek(defaultWeekIso)}
                 >
-                  {defaultWeekIso}
+                  {formatWeekLabel(defaultWeekIso)}
                 </button>
                 .
               </span>
@@ -476,7 +477,7 @@ export function WeeklyTab({
 
         {activeWeekMeta && (
           <div className="scope-note">
-            Exibindo <strong>{stats.total}</strong> linha(s) para <strong>{activeWeekMeta.weekIso}</strong>.
+            Exibindo <strong>{stats.total}</strong> linha(s) para <strong>{formatWeekLabel(activeWeekMeta.weekIso)}</strong>.
             Total geral da semana (todos os presentes, incluindo saídas recentes):{' '}
             <strong>
               {activeWeekMeta.activeMembersWeek}/{activeWeekMeta.totalMembersWeek} (

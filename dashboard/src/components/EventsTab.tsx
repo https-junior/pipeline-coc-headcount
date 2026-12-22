@@ -9,6 +9,7 @@ import {
   formatInt,
   formatPct,
   formatRoleShort,
+  formatWeekLabel,
 } from '../utils/format';
 import { CapitalGoldIcon, PodiumBadge, WarStarIcon } from './CocIcons';
 import { KpiCard } from './KpiCard';
@@ -200,7 +201,7 @@ export function EventsTab({
               }
               sub={
                 selectedOption
-                  ? `Semana ${selectedOption.weekIso}`
+                  ? `Semana ${formatWeekLabel(selectedOption.weekIso)}`
                   : 'Participantes únicos no período'
               }
             />

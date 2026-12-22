@@ -1,7 +1,14 @@
 import { AlertTriangle, Award, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ClanSummary, GlobalFilters, HistoryPoint, Member, WeekMeta } from '../types/dashboard';
-import { formatDecimal, formatInt, formatPct, formatRoleShort, getScoreTier } from '../utils/format';
+import {
+  formatDecimal,
+  formatInt,
+  formatPct,
+  formatRoleShort,
+  formatWeekLabel,
+  getScoreTier,
+} from '../utils/format';
 import { PodiumBadge, TownHallBadge } from './CocIcons';
 import { HeadcountTurnoverChart } from './HeadcountTurnoverChart';
 import { KpiCard } from './KpiCard';
@@ -150,7 +157,7 @@ export function OverviewTab({
           tone={summary.pct_active_latest_consolidated_week >= 70 ? 'emerald' : 'gold'}
           sub={
             <span className="mono">
-              {summary.latest_consolidated_week}
+              {formatWeekLabel(summary.latest_consolidated_week)}
               {consolidatedMeta
                 ? ` • ${consolidatedMeta.activeMembersWeek}/${consolidatedMeta.totalMembersWeek} presentes`
                 : ''}

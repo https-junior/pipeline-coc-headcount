@@ -2,13 +2,8 @@ name: Pipeline Diario CoC
 
 on:
   schedule:
-    # Roda todos os dias às 19:17 (Horário de Brasília / UTC-3) = 22:17 UTC.
-    # 1. Fora da janela de pico de crons do GitHub Actions (00:00–02:00 UTC) e em minuto não redondo (:17)
-    #    para minimizar o drift observado anteriormente (8h–15h).
-    # 2. Quase 5h de folga antes da meia-noite de Brasília (03:00 UTC), evitando virada de data em atrasos.
-    # 3. Evita coletar logo após o reset semanal de segunda-feira (05:00 UTC / 02:00 BRT),
-    #    rodando após o início do novo torneio ranqueado (17:00 UTC / 14:00 BRT) e após o encerramento da Capital.
-    - cron: '17 22 * * *'
+    # Roda todos os dias às 14:17 (Horário de Brasília / UTC-3) = 17:17 UTC.
+    - cron: '17 17 * * *'
   workflow_dispatch:
     inputs:
       only_model:

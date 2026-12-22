@@ -2,7 +2,13 @@ import { ArrowLeftRight } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
-import { formatDecimal, formatInt, formatShortDateBR, getScoreTier } from '../utils/format';
+import {
+  formatDecimal,
+  formatInt,
+  formatShortDateBR,
+  formatWeekLabel,
+  getScoreTier,
+} from '../utils/format';
 
 interface HeatmapTabProps {
   filteredMembers: Member[];
@@ -147,7 +153,7 @@ export function HeatmapTab({
         {visibleWeeks.map((w) => (
           <th
             key={w.weekIso}
-            title={`${w.weekIso}: ${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)}${w.isPartial ? ` (${w.daysCollected} dias coletados)` : ''}`}
+            title={`${formatWeekLabel(w.weekIso)}: ${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)}${w.isPartial ? ` (${w.daysCollected} dias coletados)` : ''}`}
           >
             <span className={w.isPartial ? 'heatmap-week-partial' : undefined}>
               {w.shortLabel}
@@ -180,7 +186,7 @@ export function HeatmapTab({
     ].filter(Boolean);
     const pillarText = pillars.length > 0 ? pillars.join(', ') : 'Sem contribuição';
     const partialText = w.isPartial ? ` • Semana parcial (${w.daysCollected}d)` : '';
-    return `${memberName} — ${w.weekIso} (${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)})${partialText}\nHealth Score: ${formatDecimal(r.health_score)} | Status: ${r.active_overall === 1 ? 'Ativo' : 'Inativo'}\nPilares: ${pillarText} | Doações: ${formatInt(r.donations)} | Dias: ${r.days_present}`;
+    return `${memberName} — ${formatWeekLabel(w.weekIso)} (${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)})${partialText}\nHealth Score: ${formatDecimal(r.health_score)} | Status: ${r.active_overall === 1 ? 'Ativo' : 'Inativo'}\nPilares: ${pillarText} | Doações: ${formatInt(r.donations)} | Dias: ${r.days_present}`;
   }
 
   return (
@@ -333,7 +339,7 @@ export function HeatmapTab({
                         if (!rec) {
                           return (
                             <td key={`${m.tag}-${w.weekIso}`}>
-                              <span className="heat-absent" title={`${m.name} — ausente em ${w.weekIso}`}>
+                              <span className="heat-absent" title={`${m.name} — ausente em ${formatWeekLabel(w.weekIso)}`}>
                                 ·
                               </span>
                             </td>

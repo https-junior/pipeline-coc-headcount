@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import type { WeeklyRecord } from '../types/dashboard';
-import { formatDecimal, formatInt, formatShortDateBR, formatWeekShort } from '../utils/format';
+import {
+  formatDecimal,
+  formatInt,
+  formatShortDateBR,
+  formatWeekLabel,
+  formatWeekShort,
+} from '../utils/format';
 
 interface MemberHealthSparklineProps {
   history: WeeklyRecord[];
@@ -60,7 +66,7 @@ export function MemberHealthSparkline({ history }: MemberHealthSparklineProps) {
         }}
       >
         <span>
-          <strong className="mono text-gold">{active.week_iso}</strong> (
+          <strong className="mono text-gold">{formatWeekLabel(active.week_iso)}</strong> (
           {formatShortDateBR(active.week_start)}–{formatShortDateBR(active.week_end)})
         </span>
         <span className="mono">

@@ -79,7 +79,11 @@ export function formatDateTimeBR(isoDateTime: string): string {
 
 export function formatWeekShort(weekIso: string): string {
   const parts = weekIso.split('-');
-  return parts.length === 2 ? parts[1] : weekIso;
+  return parts.length === 2 ? parts[1].replace(/^W/, 'S') : weekIso;
+}
+
+export function formatWeekLabel(weekIso: string): string {
+  return weekIso.replace('-W', '-S');
 }
 
 export function formatSeasonLabel(season: string): string {

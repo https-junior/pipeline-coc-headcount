@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { HistoryPoint, WeekMeta } from '../types/dashboard';
 import { buildHeadcountSeries } from '../utils/analytics';
-import { formatDecimal, formatInt, formatPct } from '../utils/format';
+import { formatDecimal, formatInt, formatPct, formatWeekLabel } from '../utils/format';
 
 interface HeadcountTurnoverChartProps {
   historySeries: HistoryPoint[];
@@ -295,7 +295,9 @@ export function HeadcountTurnoverChart({
               right: hoverXPct > 62 ? `calc(${Math.max(8, 100 - hoverXPct)}% + 12px)` : undefined,
             }}
           >
-            <div className="chart-tooltip-title">{activeHover.key}</div>
+            <div className="chart-tooltip-title">
+              {mode === 'weekly' ? formatWeekLabel(activeHover.key) : activeHover.key}
+            </div>
             <div className="chart-tooltip-row">
               <span>Total de Membros</span>
               <strong style={{ color: 'var(--steel)' }}>{activeHover.headcount}</strong>

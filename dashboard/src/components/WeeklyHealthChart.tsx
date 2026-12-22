@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { WeekMeta } from '../types/dashboard';
-import { formatDecimal, formatPct, formatShortDateBR } from '../utils/format';
+import { formatDecimal, formatPct, formatShortDateBR, formatWeekLabel } from '../utils/format';
 
 interface WeeklyHealthChartProps {
   weeks: WeekMeta[];
@@ -213,7 +213,7 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
                   onFocus={() => setHoverIdx(i)}
                   onBlur={() => setHoverIdx(null)}
                   tabIndex={0}
-                  aria-label={`${w.weekIso}: Health Score ${formatDecimal(w.avgHealthScoreWeek)}, ${formatPct(w.activeMembersWeekPct)} ativos`}
+                  aria-label={`${formatWeekLabel(w.weekIso)}: Health Score ${formatDecimal(w.avgHealthScoreWeek)}, ${formatPct(w.activeMembersWeekPct)} ativos`}
                 />
               </g>
             );
@@ -232,7 +232,7 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
             }}
           >
             <div className="chart-tooltip-title">
-              {activeHover.weekIso} ({formatShortDateBR(activeHover.weekStart)}–
+              {formatWeekLabel(activeHover.weekIso)} ({formatShortDateBR(activeHover.weekStart)}–
               {formatShortDateBR(activeHover.weekEnd)})
             </div>
             <div className="chart-tooltip-row">

@@ -49,6 +49,7 @@ jobs:
           SUPERCELL_PASSWORD: ${{ secrets.SUPERCELL_PASSWORD }}
           SPREADSHEET_ID: ${{ vars.SPREADSHEET_ID }}
           CLAN_TAG: ${{ vars.CLAN_TAG }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
         run: |
           if [ "${{ inputs.only_model }}" = "true" ]; then
             python main.py --only-model

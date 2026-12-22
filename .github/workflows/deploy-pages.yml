@@ -58,6 +58,8 @@ jobs:
         run: npm run typecheck && npm run build
 
       - name: Validar artefato e ausência de segredos
+        env:
+          SPREADSHEET_ID: ${{ vars.SPREADSHEET_ID }}
         run: |
           test -f dashboard/dist/index.html
           test -f dashboard/dist/data/dashboard.json
@@ -66,8 +68,12 @@ jobs:
           if [ -f docs/data/clan-badge.png ]; then
             test -f dashboard/dist/data/clan-badge.png
           fi
-          if grep -rnE "private_key|BEGIN PRIVATE KEY|SUPERCELL_PASSWORD|GCP_CREDENTIALS|service_account|1o3bdP8zR0X2oylsa3b5lU_guf1_KCUIaA0jOg1KOVpM" dashboard/dist; then
+          if grep -rnE "private_key|BEGIN PRIVATE KEY|SUPERCELL_PASSWORD|GCP_CREDENTIALS|service_account" dashboard/dist; then
             echo "ERRO: padrão sensível detectado no artefato público!" >&2
+            exit 1
+          fi
+          if [ -n "${SPREADSHEET_ID}" ] && grep -rlF -- "${SPREADSHEET_ID}" dashboard/dist; then
+            echo "ERRO: SPREADSHEET_ID detectado no artefato público!" >&2
             exit 1
           fi
           echo "Artefato validado sem segredos."

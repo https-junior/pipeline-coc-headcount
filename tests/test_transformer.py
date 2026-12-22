@@ -199,3 +199,37 @@ def test_cla_meta_raw_uma_linha_diaria(sample_clan_payload):
     }
     assert type(meta["CLAN_LEVEL"]) is int
     assert type(meta["QTD_MEMBROS"]) is int
+
+
+@pytest.mark.parametrize(
+    ("tz", "esperado_coleta", "esperado_tratada"),
+    [
+        (None, "2026-07-15 20:30:05", "2026-07-15"),
+        ("UTC", "2026-07-15 23:30:05", "2026-07-15"),
+        ("Europe/Lisbon", "2026-07-16 00:30:05", "2026-07-16"),
+    ],
+)
+def test_transformar_tudo_respeita_timezone_customizado(
+    sample_clan_payload,
+    tz,
+    esperado_coleta,
+    esperado_tratada,
+):
+    dt_utc = datetime(2026, 7, 15, 23, 30, 5, tzinfo=timezone.utc)
+    ds = transformar_tudo(
+        dados_cla=sample_clan_payload,
+        dados_guerra={"state": "notInWar"},
+        dados_liga_grupo=None,
+        guerras_cwl=[],
+        dados_capital=None,
+        perfis_jogadores={},
+        clan_tag="#2C8UR0G0L",
+        data_coleta_dt=dt_utc,
+        tz=tz,
+    )
+    assert ds.data_coleta == esperado_coleta
+    assert ds.data_tratada == esperado_tratada
+    assert ds.dados["DATA_COLETA"].unique().tolist() == [esperado_coleta]
+    assert ds.snapshots_enriquecidos["DATA_TRATADA"].unique().tolist() == [esperado_tratada]
+    assert ds.cla_meta["DATA_TRATADA"].unique().tolist() == [esperado_tratada]
+

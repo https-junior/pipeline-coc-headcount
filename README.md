@@ -1,6 +1,26 @@
 # Pipeline CoC HeadCount
 
-Pipeline diário de coleta, enriquecimento, deduplicação analítica, cálculo de **Clan Health Score (0–100)** e exportação JSON para o clã no Clash of Clans (`#2C8UR0G0L`).
+Pipeline diário de coleta, enriquecimento, deduplicação analítica, cálculo de **Clan Health Score (0–100)** e exportação JSON para acompanhamento de clãs no Clash of Clans.
+
+---
+
+## Guia Rápido de Fork / Reuso (Outro Clã)
+
+Este repositório é plug-and-play para qualquer clã do Clash of Clans. Não é necessário criar abas ou cabeçalhos manualmente na planilha: **todas as 7 abas — incluindo `DADOS` — são criadas automaticamente** na primeira execução com cabeçalhos validados.
+
+1. **Faça um fork** deste repositório no GitHub.
+2. **Crie uma planilha em branco** no Google Sheets, copie o `SPREADSHEET_ID` da URL (`.../d/<SPREADSHEET_ID>/edit`) e compartilhe a planilha como **Editor** com o e-mail da sua Service Account do Google Cloud (`client_email` do JSON).
+3. **Configure os 3 Secrets obrigatórios** em `Settings → Secrets and variables → Actions → Secrets`:
+   - `GCP_CREDENTIALS`: conteúdo JSON completo da chave da Service Account do Google Cloud.
+   - `SUPERCELL_EMAIL`: e-mail da conta no portal de desenvolvedores da Supercell.
+   - `SUPERCELL_PASSWORD`: senha da conta no portal de desenvolvedores da Supercell.
+4. **Configure as 2 Variables obrigatórias (e 1 opcional)** em `Settings → Secrets and variables → Actions → Variables` (ou no `.env` / ambiente local):
+   - `SPREADSHEET_ID` *(obrigatória)*: ID da planilha do Google Sheets.
+   - `CLAN_TAG` *(obrigatória)*: tag do clã (ex.: `#ABC12345`).
+   - `TIMEZONE` *(opcional, padrão `America/Sao_Paulo`)*: fuso horário IANA usado em `DATA_COLETA`, `DATA_TRATADA`, normalização de timestamps da API e `generated_at` (ex.: `UTC`, `Europe/Lisbon`, `America/New_York`).
+   > Sem `SPREADSHEET_ID` ou `CLAN_TAG`, `load_config()` interrompe a execução com erro explícito (não há fallbacks hardcoded).
+5. **Ative o GitHub Pages** em `Settings → Pages → Build and deployment → Source: GitHub Actions`.
+6. **Dispare a primeira execução** em `Actions → Pipeline Diario CoC → Run workflow`. Na primeira execução, o pipeline cria automaticamente `DADOS`, `SNAPSHOTS_ENRIQUECIDOS`, `CLA_META_RAW` e as 4 abas analíticas (`DIM_MEMBROS`, `FATO_SEMANAL`, `FATO_EVENTOS`, `RESUMO_CLA`).
 
 ---
 
@@ -41,7 +61,7 @@ flowchart LR
 
 | Aba | Colunas | Descrição |
 | --- | --- | --- |
-| `DADOS` | 17 (`A:Q`) | Histórico imutável de membros e contadores brutos desde `2026-08-28`. O `basicFilter` obsoleto em `A1:Q151` é removido automaticamente sem apagar linhas. |
+| `DADOS` | 17 (`A:Q`) | Histórico de membros e contadores brutos (criada automaticamente com cabeçalhos validados se a planilha for nova). Caso exista um `basicFilter` obsoleto em `A1:Q151`, ele é removido automaticamente sem apagar linhas. |
 | `SNAPSHOTS_ENRIQUECIDOS` | 19 (`A:S`) | Snapshots diários enriquecidos (CV, liga de troféus, escudo de guerra, estado/ID de guerra, temporada CWL, início/estado da Capital, totais de carreira e Jogos do Clã). |
 | `CLA_META_RAW` | 10 (`A:J`) | Metadados diários do clã (nome, nível, pontos, capital, win streak, liga de guerra e headcount). |
 
@@ -65,13 +85,13 @@ A união entre `DADOS` e `SNAPSHOTS_ENRIQUECIDOS` é feita via **`LEFT JOIN` por
 - **Guerra Regular (`TIPO_EVENTO = "GUERRA"`):**
   - **Regra crítica (`preparation`):** quando `GUERRA_ESTADO == "preparation"` ou `"notInWar"`, o dia **não é avaliável** — `ESCALADO_GUERRA` e `GUERRA_LIMITE_ATAQUES` são ignorados e não geram evento nem penalizam aproveitamento ou Health Score.
   - Quando `GUERRA_ESTADO` é `inWar` ou `warEnded` com `GUERRA_END_TIME`, usa-se o ID oficial `GUERRA_<GUERRA_END_TIME>` (`ORIGEM_ID = "OFICIAL"`), unificando o bloco anterior de backfill caso haja continuação monotônica (intervalo `<= 2` dias sem quedas em ataques/estrelas/destruição).
-  - No histórico sem snapshot (`ORIGEM_ID = "BACKFILL"`), dias consecutivos com `ATAQUES_GUERRA > 0` e progressão monotônica são agrupados em `GUERRA_<DATA_INICIO>`. A semana de referência (`SEMANA_ISO`) usa a data BRT de `GUERRA_END_TIME` (oficial) ou o último dia com alteração real (backfill), descartando repetições de `warEnded`.
+  - No histórico sem snapshot (`ORIGEM_ID = "BACKFILL"`), dias consecutivos com `ATAQUES_GUERRA > 0` e progressão monotônica são agrupados em `GUERRA_<DATA_INICIO>`. A semana de referência (`SEMANA_ISO`) usa a data no fuso configurado em `TIMEZONE` (padrão `America/Sao_Paulo`) de `GUERRA_END_TIME` (oficial) ou o último dia com alteração real (backfill), descartando repetições de `warEnded`.
 - **Liga de Guerras / CWL (`TIPO_EVENTO = "LIGA"`):**
   - Usa `LIGA_<LIGA_TEMPORADA>` (`OFICIAL`) quando disponível, unificando blocos contíguos da mesma temporada. No backfill (`BACKFILL`), agrupa dias com `ATAQUES_LIGA > 0` (tolerando gaps `<= 3` dias) sem queda de ataques nos mesmos jogadores.
   - Em `FATO_EVENTOS`, usa-se o máximo por `(EVENTO_ID, TAG)` (nunca some os 8–12 dias repetidos).
   - Em `FATO_SEMANAL`, calculam-se **deltas diários contra o máximo acumulado anterior** da temporada por `TAG` — dias repetidos geram delta `0` e a soma das semanas reconcilia exatamente com `FATO_EVENTOS`.
 - **Capital do Clã (`TIPO_EVENTO = "CAPITAL"`):**
-  - Usa `CAPITAL_<YYYY-MM-DD>` a partir de `CAPITAL_START_TIME` em BRT (`OFICIAL`).
+  - Usa `CAPITAL_<YYYY-MM-DD>` a partir de `CAPITAL_START_TIME` no fuso configurado em `TIMEZONE` (padrão `America/Sao_Paulo`, `OFICIAL`).
   - No backfill (`BACKFILL`), mapeia cada dia para a sexta-feira da raid correspondente (sábado `-1d`, domingo `-2d`, seg–qui sexta anterior; sexta verifica reset coletivo `>= 50%` ou dia zerado para distinguir coleta pré-reset da madrugada). A transição backfill → `CAPITAL_START_TIME` unifica automaticamente no mesmo `EVENTO_ID`.
   - Membros presentes na janela `[sexta, segunda]` da raid ou que atacaram na raid são elegíveis ao pilar Capital na `SEMANA_ISO` da sexta-feira.
 - **Temporadas de Doações (`TIPO_EVENTO = "DOACAO_TEMPORADA"`):**
@@ -143,7 +163,7 @@ $$\text{HEALTH\_SCORE\_SEMANAL} = \text{round}\left(\frac{\sum_{p \in \text{apli
 ## Exportação JSON (`docs/data/dashboard.json`)
 
 O arquivo compacto e versionável contém:
-- `schema_version` (`"2.0"`) e `generated_at` (ISO-8601 em BRT `UTC-3`)
+- `schema_version` (`"2.0"`) e `generated_at` (ISO-8601 no fuso configurado em `TIMEZONE`, padrão `America/Sao_Paulo` / `UTC-3`)
 - `clan_summary` (metadados do clã, KPIs consolidados, `dedup_totals` e `health_score_config`)
 - `members` (`DIM_MEMBROS` em `snake_case`)
 - `weekly_matrix` (`FATO_SEMANAL` em `snake_case`)

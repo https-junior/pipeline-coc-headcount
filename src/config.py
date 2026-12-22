@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import tzinfo
 import os
 from typing import Mapping
 from urllib.parse import quote, unquote
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-FUSO_BR = timezone(timedelta(hours=-3))
+DEFAULT_TIMEZONE_NAME = "America/Sao_Paulo"
+DEFAULT_TIMEZONE = ZoneInfo(DEFAULT_TIMEZONE_NAME)
+FUSO_BR = DEFAULT_TIMEZONE
 
-DEFAULT_SPREADSHEET_ID = "1o3bdP8zR0X2oylsa3b5lU_guf1_KCUIaA0jOg1KOVpM"
-DEFAULT_CLAN_TAG = "#2C8UR0G0L"
 DEFAULT_GCP_CREDENTIALS_PATH = "credenciais.json"
 SUPERCELL_KEY_NAME = "GitHub_Automacao"
 
@@ -359,6 +360,31 @@ def codificar_tag_url(tag: str) -> str:
     return quote(normalizar_tag(tag), safe="")
 
 
+def resolver_timezone(tz: tzinfo | str | None = None) -> tzinfo:
+    """Resolve e valida um fuso horário IANA (padrão: America/Sao_Paulo)."""
+    if tz is None:
+        return DEFAULT_TIMEZONE
+    if isinstance(tz, tzinfo):
+        return tz
+    if not isinstance(tz, str):
+        raise ValueError(
+            "Fuso horário inválido: esperado nome IANA (str), objeto tzinfo ou None."
+        )
+    nome = tz.strip()
+    if not nome:
+        raise ValueError(
+            "Variável TIMEZONE não pode ser vazia. Informe um fuso horário IANA válido "
+            "(ex.: 'America/Sao_Paulo', 'UTC', 'Europe/Lisbon')."
+        )
+    try:
+        return ZoneInfo(nome)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(
+            f"Fuso horário inválido em TIMEZONE: '{nome}'. Informe um fuso horário IANA "
+            "válido (ex.: 'America/Sao_Paulo', 'UTC', 'Europe/Lisbon')."
+        ) from exc
+
+
 @dataclass(frozen=True)
 class HealthScoreConfig:
     """Pesos, limiares e metas configuráveis do Clan Health Score (0-100)."""
@@ -392,14 +418,41 @@ class PipelineConfig:
     dashboard_json_path: str = DEFAULT_DASHBOARD_JSON_PATH
     clan_badge_path: str = DEFAULT_CLAN_BADGE_PATH
     health_score: HealthScoreConfig = HealthScoreConfig()
+    timezone_name: str = DEFAULT_TIMEZONE_NAME
+
+    def __post_init__(self) -> None:
+        if isinstance(self.timezone_name, str):
+            object.__setattr__(self, "timezone_name", self.timezone_name.strip())
+        resolver_timezone(self.timezone_name)
+
+    @property
+    def tz(self) -> tzinfo:
+        """Retorna o objeto tzinfo validado correspondente a timezone_name."""
+        return resolver_timezone(self.timezone_name)
 
 
 def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
     """Carrega PipelineConfig a partir de environ (default: os.environ)."""
     env = os.environ if environ is None else environ
 
-    spreadsheet_id = (env.get("SPREADSHEET_ID") or "").strip() or DEFAULT_SPREADSHEET_ID
-    raw_clan_tag = (env.get("CLAN_TAG") or "").strip() or DEFAULT_CLAN_TAG
+    spreadsheet_id = (env.get("SPREADSHEET_ID") or "").strip()
+    raw_clan_tag = (env.get("CLAN_TAG") or "").strip()
+    faltantes: list[str] = []
+    if not spreadsheet_id:
+        faltantes.append("SPREADSHEET_ID")
+    if not raw_clan_tag:
+        faltantes.append("CLAN_TAG")
+    if faltantes:
+        nomes = ", ".join(faltantes)
+        raise ValueError(
+            f"Variável(is) obrigatória(s) ausente(s): {nomes}. "
+            "Configure em Settings → Secrets and variables → Actions → Variables "
+            "(ou no arquivo .env / ambiente local)."
+        )
+
+    timezone_name = (env.get("TIMEZONE") or "").strip() or DEFAULT_TIMEZONE_NAME
+    resolver_timezone(timezone_name)
+
     gcp_json = (env.get("GCP_CREDENTIALS") or "").strip() or None
     gcp_path = (env.get("GCP_CREDENTIALS_PATH") or "").strip() or DEFAULT_GCP_CREDENTIALS_PATH
     dashboard_json_path = (env.get("DASHBOARD_JSON_PATH") or "").strip() or DEFAULT_DASHBOARD_JSON_PATH
@@ -432,4 +485,5 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
         dashboard_json_path=dashboard_json_path,
         clan_badge_path=clan_badge_path,
         health_score=health_score,
+        timezone_name=timezone_name,
     )

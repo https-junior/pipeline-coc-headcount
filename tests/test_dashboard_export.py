@@ -69,7 +69,7 @@ def test_exportar_dashboard_json_schema_sem_nan_e_sem_segredos(tmp_path):
     raw_text = destino.read_text(encoding="utf-8")
     assert "NaN" not in raw_text
     assert "Infinity" not in raw_text
-    assert "1o3bdP8zR0X2oylsa3b5lU_guf1_KCUIaA0jOg1KOVpM" not in raw_text
+    assert "spreadsheet_id" not in raw_text.lower()
     assert "private_key" not in raw_text
 
     payload = json.loads(raw_text)
@@ -146,3 +146,38 @@ def test_exportar_dashboard_json_clan_badge_path_quando_existe(tmp_path):
     )
     payload_empty = json.loads(destino.read_text(encoding="utf-8"))
     assert payload_empty["clan_summary"]["clan_badge_path"] == ""
+
+
+def test_exportar_dashboard_json_respeita_timezone_customizado(tmp_path):
+    analytical = modelar_dados_analiticos(pd.DataFrame(columns=DADOS_COLUMNS))
+    instante_utc = datetime(2026, 7, 15, 23, 30, 0, tzinfo=timezone.utc)
+
+    destino_default = tmp_path / "default.json"
+    exportar_dashboard_json(
+        analytical,
+        clan_tag="#TEST123",
+        output_path=destino_default,
+        generated_at=instante_utc,
+    )
+    assert json.loads(destino_default.read_text(encoding="utf-8"))["generated_at"] == "2026-07-15T20:30:00-03:00"
+
+    destino_utc = tmp_path / "utc.json"
+    exportar_dashboard_json(
+        analytical,
+        clan_tag="#TEST123",
+        output_path=destino_utc,
+        generated_at=instante_utc,
+        tz="UTC",
+    )
+    assert json.loads(destino_utc.read_text(encoding="utf-8"))["generated_at"] == "2026-07-15T23:30:00+00:00"
+
+    destino_lisbon = tmp_path / "lisbon.json"
+    exportar_dashboard_json(
+        analytical,
+        clan_tag="#TEST123",
+        output_path=destino_lisbon,
+        generated_at=instante_utc,
+        tz="Europe/Lisbon",
+    )
+    assert json.loads(destino_lisbon.read_text(encoding="utf-8"))["generated_at"] == "2026-07-16T00:30:00+01:00"
+

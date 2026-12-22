@@ -2,25 +2,26 @@
 
 Pipeline diário de coleta, enriquecimento, deduplicação analítica, cálculo de **Clan Health Score (0–100)** e exportação JSON para acompanhamento de clãs no Clash of Clans.
 
+> **Versão legada (Google Sheets):** A versão anterior do pipeline baseada em Google Sheets está preservada na tag `v1-sheets` (e na branch `legacy/sheets`).
+
 ---
 
 ## Guia Rápido de Fork / Reuso (Outro Clã)
 
-Este repositório é plug-and-play para qualquer clã do Clash of Clans. Não é necessário criar abas ou cabeçalhos manualmente na planilha: **todas as 7 abas — incluindo `DADOS` — são criadas automaticamente** na primeira execução com cabeçalhos validados.
+Este repositório é plug-and-play para qualquer clã do Clash of Clans utilizando **PostgreSQL Serverless (Neon)**. Não é necessário criar schemas ou tabelas manualmente: **as migrations em `sql/migrations/` criam automaticamente toda a estrutura Medallion (`bronze`, `silver`, `gold`), chaves, FKs e índices** na primeira execução.
 
 1. **Faça um fork** deste repositório no GitHub.
-2. **Crie uma planilha em branco** no Google Sheets, copie o `SPREADSHEET_ID` da URL (`.../d/<SPREADSHEET_ID>/edit`) e compartilhe a planilha como **Editor** com o e-mail da sua Service Account do Google Cloud (`client_email` do JSON).
+2. **Crie um projeto gratuito no [Neon](https://neon.tech)** e copie a string de conexão pooled (`DATABASE_URL`, normalmente com `?sslmode=require`).
 3. **Configure os 3 Secrets obrigatórios** em `Settings → Secrets and variables → Actions → Secrets`:
-   - `GCP_CREDENTIALS`: conteúdo JSON completo da chave da Service Account do Google Cloud.
+   - `DATABASE_URL`: string de conexão PostgreSQL do Neon (use a URL do pooler; o pipeline força `prepare_threshold=None` para compatibilidade com PgBouncer).
    - `SUPERCELL_EMAIL`: e-mail da conta no portal de desenvolvedores da Supercell.
    - `SUPERCELL_PASSWORD`: senha da conta no portal de desenvolvedores da Supercell.
-4. **Configure as 2 Variables obrigatórias (e 1 opcional)** em `Settings → Secrets and variables → Actions → Variables` (ou no `.env` / ambiente local):
-   - `SPREADSHEET_ID` *(obrigatória)*: ID da planilha do Google Sheets.
+4. **Configure a Variable obrigatória (e 1 opcional)** em `Settings → Secrets and variables → Actions → Variables` (ou no `.env` / ambiente local):
    - `CLAN_TAG` *(obrigatória)*: tag do clã (ex.: `#ABC12345`).
    - `TIMEZONE` *(opcional, padrão `America/Sao_Paulo`)*: fuso horário IANA usado em `DATA_COLETA`, `DATA_TRATADA`, normalização de timestamps da API e `generated_at` (ex.: `UTC`, `Europe/Lisbon`, `America/New_York`).
-   > Sem `SPREADSHEET_ID` ou `CLAN_TAG`, `load_config()` interrompe a execução com erro explícito (não há fallbacks hardcoded).
+   > Sem `DATABASE_URL` ou `CLAN_TAG`, `load_config()` interrompe a execução com erro explícito (não há fallbacks hardcoded). A `DATABASE_URL` nunca é exibida em `repr(PipelineConfig)`, logs ou `bronze.etl_runs.error_message`.
 5. **Ative o GitHub Pages** em `Settings → Pages → Build and deployment → Source: GitHub Actions`.
-6. **Dispare a primeira execução** em `Actions → Pipeline Diario CoC → Run workflow`. Na primeira execução, o pipeline cria automaticamente `DADOS`, `SNAPSHOTS_ENRIQUECIDOS`, `CLA_META_RAW` e as 4 abas analíticas (`DIM_MEMBROS`, `FATO_SEMANAL`, `FATO_EVENTOS`, `RESUMO_CLA`).
+6. **Dispare a primeira execução** em `Actions → Pipeline Diario CoC → Run workflow`. Na primeira execução, as migrations são aplicadas automaticamente e o banco é inicializado com `bronze`, `silver`, `gold` e auditoria em `bronze.etl_runs`.
 
 ---
 
@@ -30,9 +31,10 @@ Este repositório é plug-and-play para qualquer clã do Clash of Clans. Não é
 flowchart LR
     API["API Clash of Clans"] --> AUTH["coc_auth.py / coc_client.py"]
     AUTH --> TR["transformer.py"]
-    TR --> RAW["Google Sheets (Brutas): DADOS, SNAPSHOTS_ENRIQUECIDOS, CLA_META_RAW"]
-    RAW --> AN["analytics.py (Backfill, Deduplicação, Health Score)"]
-    AN --> MART["Google Sheets (Analíticas): DIM_MEMBROS, FATO_SEMANAL, FATO_EVENTOS, RESUMO_CLA"]
+    TR --> BRONZE["PostgreSQL Neon (bronze): raw_member_daily, raw_member_snapshot, raw_clan_meta, etl_runs"]
+    BRONZE --> SILVER["PostgreSQL Neon (silver): VIEW member_daily_unified"]
+    BRONZE --> AN["analytics.py (Backfill, Deduplicação, Health Score)"]
+    AN --> GOLD["PostgreSQL Neon (gold): dim_membros, fato_semanal, fato_eventos, resumo_cla"]
     AN --> EXP["dashboard_export.py"]
     EXP --> JSON["docs/data/dashboard.json"]
     JSON --> WEB["dashboard/ (Vite + React + TS)"]
@@ -43,38 +45,49 @@ flowchart LR
 
 | Módulo | Responsabilidade |
 | --- | --- |
-| `src/config.py` | Constantes, esquemas canônicos (`*_COLUMNS` / `*_COLUMN_TYPES`), `HealthScoreConfig`, `PipelineConfig` e `load_config()`. |
+| `src/config.py` | Constantes, esquemas canônicos (`*_COLUMNS` / `*_COLUMN_TYPES`), `HealthScoreConfig`, `PipelineConfig` (com `database_url` obrigatório e redação em `repr`) e `load_config()`. |
 | `src/http_client.py` | Criação de `requests.Session` com retry/backoff e timeout padrão. |
 | `src/coc_auth.py` | Geração e revogação garantida de chave temporária no portal da Supercell. |
 | `src/coc_client.py` | Cliente HTTP da API oficial do Clash of Clans (clã, guerra atual, liga/CWL, raids da capital e perfis individuais). |
 | `src/transformer.py` | Transformações puras da coleta diária e serialização tipada (`dataframe_to_rows`, incluindo `nullable_int` e `nullable_float`). |
 | `src/analytics.py` | Normalização via `LEFT JOIN` por `(DATA_TRATADA, TAG)`, backfill histórico desde `2026-08-28`, deduplicação de eventos e cálculo do Clan Health Score. |
 | `src/dashboard_export.py` | Exportação compacta e estrita (`allow_nan=False`) de `docs/data/dashboard.json` sem qualquer dado sensível. |
-| `src/sheets_loader.py` | Leitura das abas brutas, validação de cabeçalhos, idempotência diária, limpeza do `basicFilter` obsoleto em `DADOS` e materialização integral das abas analíticas (`RAW`). |
-| `src/pipeline.py` | Orquestração de `run_pipeline()` e `run_modeling()` com revogação obrigatória de credenciais no bloco `finally`. |
+| `src/postgres_loader.py` | Conexão `psycopg` v3 (`prepare_threshold=None`), migrations automáticas (`public.schema_migrations`), carga idempotente na camada `bronze` (`ON CONFLICT DO NOTHING`), leitura tipada, materialização atômica da camada `gold` e auditoria em `bronze.etl_runs`. |
+| `src/pipeline.py` | Orquestração de `run_pipeline()` e `run_modeling()` sobre PostgreSQL, fechamento seguro da conexão, sanitização de `DATABASE_URL` em erros e revogação obrigatória da chave temporária da Supercell no bloco `finally`. |
 
 ---
 
-## Abas no Google Sheets
+## Persistência — Arquitetura Medallion no PostgreSQL (Neon)
 
-### Abas Brutas (append diário idempotente por `YYYY-MM-DD`)
+O schema é versionado em `sql/migrations/001_initial_schema.sql` e aplicado automaticamente de forma transacional e idempotente via `public.schema_migrations`. Todas as tabelas de dados são **multi-clã** (incluem `clan_tag` na chave primária) e o cliente utiliza `prepare_threshold=None` para total compatibilidade com o pooler do Neon (PgBouncer).
 
-| Aba | Colunas | Descrição |
+### Camada `bronze` (dados brutos imutáveis e idempotência)
+
+Todas as inserções usam **`ON CONFLICT (...) DO NOTHING`**, garantindo reexecução diária segura sem duplicar linhas nem sobrescrever histórico. Timestamps da API (`data_coleta`, `guerra_end_time`, `capital_start_time`) são preservados como `TEXT` para evitar deslocamento de fuso horário, e colunas opcionais aceitam `NULL` real.
+
+| Tabela | Chave Primária | Descrição |
 | --- | --- | --- |
-| `DADOS` | 17 (`A:Q`) | Histórico de membros e contadores brutos (criada automaticamente com cabeçalhos validados se a planilha for nova). Caso exista um `basicFilter` obsoleto em `A1:Q151`, ele é removido automaticamente sem apagar linhas. |
-| `SNAPSHOTS_ENRIQUECIDOS` | 19 (`A:S`) | Snapshots diários enriquecidos (CV, liga de troféus, escudo de guerra, estado/ID de guerra, temporada CWL, início/estado da Capital, totais de carreira e Jogos do Clã). |
-| `CLA_META_RAW` | 10 (`A:J`) | Metadados diários do clã (nome, nível, pontos, capital, win streak, liga de guerra e headcount). |
+| `bronze.raw_member_daily` | `(clan_tag, data_tratada, tag)` | Histórico diário de membros e contadores brutos (17 colunas de domínio + `clan_tag`, `data_tratada`, `ingested_at`). |
+| `bronze.raw_member_snapshot` | `(clan_tag, data_tratada, tag)` | Snapshots diários enriquecidos (CV, liga de troféus, escudo, estado/ID de guerra, CWL, Capital e campos `nullable_int`: `estrelas_guerra_total`, `contribuicao_capital_total`, `pontos_jogos_cla`). |
+| `bronze.raw_clan_meta` | `(clan_tag, data_tratada)` | Metadados diários do clã (nome, nível, pontos, capital, win streak, liga de guerra e headcount). |
+| `bronze.etl_runs` | `run_id` (`BIGSERIAL`) | Auditoria de execuções (`clan_tag`, `data_tratada`, `mode`: `full` / `only_model` / `skip_model`, `status`: `RUNNING` / `SUCCESS` / `FAILED`, `rows_bronze`, `rows_gold`, timestamps e `error_message` sanitizado). |
 
-> **Nota sobre legado:** A aba `BASE_TRATADA` foi preservada sem alterações durante a transição, mas todas as análises, KPIs e dashboards passam a utilizar exclusivamente as 4 abas analíticas abaixo (valores puros calculados em Python, zero fórmulas `O(N²)`).
+### Camada `silver` (visão canônica unificada)
 
-### Abas Analíticas (substituídas integralmente a cada execução)
+| Objeto | Tipo | Descrição |
+| --- | --- | --- |
+| `silver.member_daily_unified` | `VIEW` | `LEFT JOIN` entre `bronze.raw_member_daily` e `bronze.raw_member_snapshot` por `(clan_tag, data_tratada, tag)`, expondo `has_snapshot` e `guerra_avaliavel`. |
 
-| Aba | Grão | Colunas | Descrição |
-| --- | --- | --- | --- |
-| `DIM_MEMBROS` | 1 linha por `TAG` | 20 | Estado atual consolidado de cada membro (evita duplicação por promoção ou troca de nome), status `ATIVO`/`INATIVO`, permanência real, retornos, streak sem contribuir, Health Score atual e temporada de doações atual. |
-| `FATO_SEMANAL` | 1 linha por `(SEMANA_ISO, TAG)` | 30 | Matriz semanal ordenada cronologicamente via `INICIO_SEMANA` (`YYYY-MM-DD`) com métricas deduplicadas, flags de atividade (incluindo doações) e `HEALTH_SCORE_SEMANAL`. |
-| `FATO_EVENTOS` | 1 linha por `(TIPO_EVENTO, EVENTO_ID, TAG)` | 18 | Consolidado deduplicado de Guerras, temporadas de CWL, fins de semana de Capital, temporadas de Doações e deltas de Jogos do Clã. |
-| `RESUMO_CLA` | 1 linha por `DATA_TRATADA` | 21 | Série temporal diária com headcount, entradas, saídas, turnover %, % de ativos na semana, Health Score médio, doações da temporada e join com `CLA_META_RAW`. |
+### Camada `gold` (modelo analítico materializado por clã)
+
+A cada execução de modelagem (`write_db=True`), as 4 tabelas do `clan_tag` são substituídas **atomicamente em uma única transação** (`DELETE` filhos → pai, `INSERT` pai → filhos), respeitando chaves estrangeiras e `CHECK` constraints:
+
+| Tabela | Chave Primária / FKs | Descrição |
+| --- | --- | --- |
+| `gold.dim_membros` | PK `(clan_tag, tag)` | Estado atual consolidado de cada membro (evita duplicação por promoção ou troca de nome), status `ATIVO`/`INATIVO`, permanência real, retornos, streak sem contribuir, Health Score (`0–100`) e temporada de doações atual. |
+| `gold.fato_semanal` | PK `(clan_tag, semana_iso, tag)` · FK → `gold.dim_membros (clan_tag, tag)` | Matriz semanal ordenada cronologicamente via `inicio_semana` (`DATE`) com métricas deduplicadas, flags de atividade e `health_score_semanal` (`0–100`). |
+| `gold.fato_eventos` | PK `(clan_tag, tipo_evento, evento_id, tag)` · FK → `gold.dim_membros (clan_tag, tag)` | Consolidado deduplicado de `GUERRA`, `LIGA`, `CAPITAL`, `DOACAO_TEMPORADA` e `JOGOS_CLA` (`origem_id` ∈ `OFICIAL`, `BACKFILL`). |
+| `gold.resumo_cla` | PK `(clan_tag, data_tratada)` | Série temporal diária com headcount, entradas, saídas, turnover %, % de ativos na semana, Health Score médio, doações da temporada e join com `bronze.raw_clan_meta`. |
 
 ---
 
@@ -143,7 +156,7 @@ $$\text{HEALTH\_SCORE\_SEMANAL} = \text{round}\left(\frac{\sum_{p \in \text{apli
 
 ### `FATO_SEMANAL`
 - `SEMANA_ISO` / `INICIO_SEMANA` / `FIM_SEMANA`: chave ISO (`YYYY-Www`) e datas de segunda a domingo para ordenação cronológica exata.
-- `APROVEITAMENTO_*_PCT`: `min(100, realizados / possíveis * 100)` quando elegível; vazio (`""` no Sheets / `null` no JSON) quando não aplicável.
+- `APROVEITAMENTO_*_PCT`: `min(100, realizados / possíveis * 100)` quando elegível; nulo (`NULL` no PostgreSQL / `null` no JSON) quando não aplicável.
 - `ATIVO_GUERRA`, `ATIVO_LIGA`, `ATIVO_CAPITAL`, `ATIVO_DOACAO`: indicadores binários semanais (`0`/`1`).
 - `ATIVO_GERAL`: `1` se qualquer um dos 4 pilares de atividade acima for `1`.
 - `HEALTH_SCORE_SEMANAL`: nota da semana (0–100).
@@ -171,26 +184,29 @@ O arquivo compacto e versionável contém:
 - `donation_seasons` (resumo e top 10 doadores por temporada)
 - `history_series` (`RESUMO_CLA` em `snake_case`)
 
-Nenhuma credencial, e-mail ou `SPREADSHEET_ID` é gravado no JSON.
+Nenhuma credencial, e-mail ou `DATABASE_URL` é gravado no JSON.
 
 ---
 
 ## Uso da CLI
 
 ```bash
-# Execução completa diária (coleta CoC -> abas brutas -> modelagem -> abas analíticas + dashboard.json)
+# Execução completa diária (coleta CoC -> bronze -> modelagem -> gold + dashboard.json)
 python main.py
 
-# Reprocessa apenas abas analíticas e docs/data/dashboard.json (idempotente, sem chamar a API CoC)
+# Reprocessa apenas camada gold e docs/data/dashboard.json (idempotente, sem chamar a API CoC)
 python main.py --only-model
 
-# Validação local (dry-run) sem gravar no Google Sheets
+# Execução sem gravar na camada gold (ex.: apenas exportando dashboard.json)
+python main.py --only-model --skip-db-write
+
+# Validação local (dry-run) sem gravar na camada gold nem no dashboard.json padrão
 python main.py --only-model --dry-run
 
 # Dry-run gerando JSON em caminho alternativo
 python main.py --only-model --dry-run --output-json /tmp/dashboard.json
 
-# Coleta apenas abas brutas (pulando modelagem)
+# Coleta apenas camada bronze (pulando modelagem)
 python main.py --skip-model
 ```
 

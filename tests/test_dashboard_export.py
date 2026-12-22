@@ -69,7 +69,8 @@ def test_exportar_dashboard_json_schema_sem_nan_e_sem_segredos(tmp_path):
     raw_text = destino.read_text(encoding="utf-8")
     assert "NaN" not in raw_text
     assert "Infinity" not in raw_text
-    assert "spreadsheet_id" not in raw_text.lower()
+    assert "database_url" not in raw_text.lower()
+    assert "postgresql://" not in raw_text.lower()
     assert "private_key" not in raw_text
 
     payload = json.loads(raw_text)

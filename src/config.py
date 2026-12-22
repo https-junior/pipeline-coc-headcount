@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import tzinfo
 import os
 from typing import Mapping
@@ -13,7 +13,6 @@ DEFAULT_TIMEZONE_NAME = "America/Sao_Paulo"
 DEFAULT_TIMEZONE = ZoneInfo(DEFAULT_TIMEZONE_NAME)
 FUSO_BR = DEFAULT_TIMEZONE
 
-DEFAULT_GCP_CREDENTIALS_PATH = "credenciais.json"
 SUPERCELL_KEY_NAME = "GitHub_Automacao"
 
 ABA_DADOS = "DADOS"
@@ -407,10 +406,8 @@ class PipelineConfig:
     """Configuração de execução carregada a partir de variáveis de ambiente."""
 
     supercell_email: str
-    supercell_password: str
-    gcp_credentials_json: str | None
-    gcp_credentials_path: str
-    spreadsheet_id: str
+    supercell_password: str = field(repr=False)
+    database_url: str = field(repr=False)
     clan_tag: str
     http_timeout: float = 15.0
     http_max_retries: int = 5
@@ -421,6 +418,13 @@ class PipelineConfig:
     timezone_name: str = DEFAULT_TIMEZONE_NAME
 
     def __post_init__(self) -> None:
+        if not isinstance(self.database_url, str) or not self.database_url.strip():
+            raise ValueError(
+                "Variável obrigatória ausente: DATABASE_URL. "
+                "Configure em Settings → Secrets and variables → Actions → Secrets "
+                "(ou no arquivo .env / ambiente local)."
+            )
+        object.__setattr__(self, "database_url", self.database_url.strip())
         if isinstance(self.timezone_name, str):
             object.__setattr__(self, "timezone_name", self.timezone_name.strip())
         resolver_timezone(self.timezone_name)
@@ -435,26 +439,25 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
     """Carrega PipelineConfig a partir de environ (default: os.environ)."""
     env = os.environ if environ is None else environ
 
-    spreadsheet_id = (env.get("SPREADSHEET_ID") or "").strip()
+    database_url = (env.get("DATABASE_URL") or "").strip()
     raw_clan_tag = (env.get("CLAN_TAG") or "").strip()
     faltantes: list[str] = []
-    if not spreadsheet_id:
-        faltantes.append("SPREADSHEET_ID")
+    if not database_url:
+        faltantes.append("DATABASE_URL")
     if not raw_clan_tag:
         faltantes.append("CLAN_TAG")
     if faltantes:
         nomes = ", ".join(faltantes)
         raise ValueError(
             f"Variável(is) obrigatória(s) ausente(s): {nomes}. "
-            "Configure em Settings → Secrets and variables → Actions → Variables "
-            "(ou no arquivo .env / ambiente local)."
+            "Configure em Settings → Secrets and variables → Actions "
+            "(Secrets para DATABASE_URL e Variables para CLAN_TAG, "
+            "ou no arquivo .env / ambiente local)."
         )
 
     timezone_name = (env.get("TIMEZONE") or "").strip() or DEFAULT_TIMEZONE_NAME
     resolver_timezone(timezone_name)
 
-    gcp_json = (env.get("GCP_CREDENTIALS") or "").strip() or None
-    gcp_path = (env.get("GCP_CREDENTIALS_PATH") or "").strip() or DEFAULT_GCP_CREDENTIALS_PATH
     dashboard_json_path = (env.get("DASHBOARD_JSON_PATH") or "").strip() or DEFAULT_DASHBOARD_JSON_PATH
     clan_badge_path = (env.get("CLAN_BADGE_PATH") or "").strip() or DEFAULT_CLAN_BADGE_PATH
 
@@ -475,9 +478,7 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
     return PipelineConfig(
         supercell_email=(env.get("SUPERCELL_EMAIL") or "").strip(),
         supercell_password=(env.get("SUPERCELL_PASSWORD") or ""),
-        gcp_credentials_json=gcp_json,
-        gcp_credentials_path=gcp_path,
-        spreadsheet_id=spreadsheet_id,
+        database_url=database_url,
         clan_tag=normalizar_tag(raw_clan_tag),
         http_timeout=float(env.get("HTTP_TIMEOUT_SECONDS") or 15.0),
         http_max_retries=int(env.get("HTTP_MAX_RETRIES") or 5),

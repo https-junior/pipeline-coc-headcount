@@ -1,11 +1,11 @@
-"""Fixtures compartilhadas e fakes de Google Sheets para os testes unitários."""
+"""Fixtures compartilhadas e fake PostgreSQL em memória para os testes unitários."""
 
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import date, datetime, timezone
 from typing import Any
 
-import gspread
 import pytest
 
 
@@ -208,115 +208,239 @@ def sample_players_payload() -> dict[str, dict[str, Any] | None]:
     }
 
 
-class FakeWorksheet:
-    """Fake em memória de gspread.Worksheet que registra tipos exatos e value_input_option."""
+class FakePgTransaction:
+    """Context manager transacional em memória com rollback em caso de exceção."""
 
-    def __init__(self, title: str, rows: list[list[Any]] | None = None, sheet_id: int = 0) -> None:
-        self.title = title
-        self.id = sheet_id
-        self.rows: list[list[Any]] = deepcopy(rows) if rows else []
-        self.append_calls: list[tuple[list[list[Any]], str | None]] = []
-        self.update_calls: list[tuple[list[list[Any]], str | None, str | None]] = []
-        self.clear_calls: int = 0
-        self.resize_calls: list[tuple[int | None, int | None]] = []
+    def __init__(self, conn: FakePgConn) -> None:
+        self.conn = conn
+        self._snapshot: dict[str, Any] | None = None
 
-    def row_values(self, row: int) -> list[str]:
-        idx = row - 1
-        if idx < 0 or idx >= len(self.rows):
-            return []
-        return [str(cell) for cell in self.rows[idx]]
+    def __enter__(self) -> FakePgTransaction:
+        self._snapshot = {
+            "applied_migrations": set(self.conn.applied_migrations),
+            "bronze_tables": deepcopy(self.conn.bronze_tables),
+            "bronze_keys": {k: set(v) for k, v in self.conn.bronze_keys.items()},
+            "gold_tables": deepcopy(self.conn.gold_tables),
+            "etl_runs": deepcopy(self.conn.etl_runs),
+            "next_run_id": self.conn.next_run_id,
+        }
+        self.conn.tx_starts += 1
+        return self
 
-    def col_values(self, col: int) -> list[str]:
-        idx = col - 1
-        resultado: list[str] = []
-        for row in self.rows:
-            if idx < len(row):
-                resultado.append(str(row[idx]))
-            else:
-                resultado.append("")
-        return resultado
-
-    def append_rows(self, values: list[list[Any]], value_input_option: str | None = None) -> None:
-        self.append_calls.append((deepcopy(values), value_input_option))
-        self.rows.extend(deepcopy(values))
-
-    def get_all_values(self, value_render_option: str | None = None) -> list[list[Any]]:
-        return deepcopy(self.rows)
-
-    def clear(self) -> None:
-        self.clear_calls += 1
-        self.rows = []
-
-    def resize(self, rows: int | None = None, cols: int | None = None) -> None:
-        self.resize_calls.append((rows, cols))
-
-    def update(
-        self,
-        values: list[list[Any]],
-        range_name: str | None = None,
-        value_input_option: str | None = None,
-    ) -> None:
-        self.update_calls.append((deepcopy(values), range_name, value_input_option))
-        self.rows = deepcopy(values)
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+        if exc_type is None:
+            self.conn.tx_commits += 1
+        else:
+            if self._snapshot is not None:
+                self.conn.applied_migrations = self._snapshot["applied_migrations"]
+                self.conn.bronze_tables = self._snapshot["bronze_tables"]
+                self.conn.bronze_keys = self._snapshot["bronze_keys"]
+                self.conn.gold_tables = self._snapshot["gold_tables"]
+                self.conn.etl_runs = self._snapshot["etl_runs"]
+                self.conn.next_run_id = self._snapshot["next_run_id"]
+            self.conn.tx_rollbacks += 1
+        return False
 
 
-class FakeSpreadsheet:
+class FakePgCursor:
+    """Cursor psycopg v3 em memória para migrations, bronze, gold e bronze.etl_runs."""
+
+    def __init__(self, conn: FakePgConn) -> None:
+        self.conn = conn
+        self.rowcount: int = 0
+        self._rows: list[tuple[Any, ...]] = []
+
+    def __enter__(self) -> FakePgCursor:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+        return False
+
+    def _check_fail(self, normalized: str) -> None:
+        if self.conn.fail_on and self.conn.fail_on in normalized:
+            msg = self.conn.fail_on_message or f"Falha simulada em: {self.conn.fail_on}"
+            raise RuntimeError(msg)
+
+    def execute(self, sql: str, params: Any = None) -> None:
+        normalized = " ".join(sql.split())
+        self.conn.executed.append((normalized, params))
+        self._rows = []
+        self.rowcount = 0
+        self._check_fail(normalized)
+
+        if "SELECT version FROM public.schema_migrations" in normalized:
+            self._rows = [(v,) for v in sorted(self.conn.applied_migrations)]
+            return
+        if normalized.startswith("INSERT INTO public.schema_migrations"):
+            if params:
+                self.conn.applied_migrations.add(str(params[0]))
+            self.rowcount = 1
+            return
+        if normalized.startswith("INSERT INTO bronze.etl_runs") and "RETURNING run_id" in normalized:
+            self.conn.next_run_id += 1
+            run_id = self.conn.next_run_id
+            clan_tag, data_tratada, mode = params
+            self.conn.etl_runs[run_id] = {
+                "run_id": run_id,
+                "clan_tag": clan_tag,
+                "data_tratada": data_tratada,
+                "mode": mode,
+                "status": "RUNNING",
+                "rows_bronze": 0,
+                "rows_gold": 0,
+                "started_at": datetime.now(timezone.utc),
+                "finished_at": None,
+                "error_message": None,
+            }
+            self._rows = [(run_id,)]
+            self.rowcount = 1
+            return
+        if normalized.startswith("UPDATE bronze.etl_runs"):
+            status, rows_bronze, rows_gold, error_message, data_ref, run_id = params
+            run = self.conn.etl_runs.get(int(run_id))
+            if run is not None:
+                run["status"] = status
+                run["rows_bronze"] = rows_bronze
+                run["rows_gold"] = rows_gold
+                run["error_message"] = error_message
+                if data_ref is not None:
+                    run["data_tratada"] = data_ref
+                run["finished_at"] = datetime.now(timezone.utc)
+                self.rowcount = 1
+            return
+        if normalized.startswith("DELETE FROM gold."):
+            table_name = normalized.split("DELETE FROM gold.", 1)[1].split(" ", 1)[0]
+            clan_tag = params[0] if params else None
+            existing = self.conn.gold_tables.get(table_name, [])
+            kept = [row for row in existing if row[0] != clan_tag]
+            self.rowcount = len(existing) - len(kept)
+            self.conn.gold_tables[table_name] = kept
+            return
+        if normalized.startswith("SELECT ") and "FROM bronze.raw_member_daily" in normalized:
+            clan_tag = params[0] if params else None
+            rows = [
+                row
+                for row in self.conn.bronze_tables["raw_member_daily"]
+                if row[0] == clan_tag
+            ]
+            rows.sort(key=lambda r: (r[1], r[18] if r[18] != "" else r[1].isoformat(), r[3]))
+            self._rows = [
+                tuple(
+                    (r[1].isoformat() if r[18] == "" else r[18]) if idx == 18 else r[idx]
+                    for idx in range(2, len(r))
+                )
+                for r in rows
+            ]
+            return
+        if normalized.startswith("SELECT ") and "FROM bronze.raw_member_snapshot" in normalized:
+            clan_tag = params[0] if params else None
+            rows = [
+                row
+                for row in self.conn.bronze_tables["raw_member_snapshot"]
+                if row[0] == clan_tag
+            ]
+            rows.sort(key=lambda r: (r[2], r[1], r[3]))
+            self._rows = [tuple(r[1:]) for r in rows]
+            return
+        if normalized.startswith("SELECT ") and "FROM bronze.raw_clan_meta" in normalized:
+            clan_tag = params[0] if params else None
+            rows = [
+                row
+                for row in self.conn.bronze_tables["raw_clan_meta"]
+                if row[2] == clan_tag
+            ]
+            rows.sort(key=lambda r: (r[1], r[0]))
+            self._rows = [tuple(r) for r in rows]
+            return
+
+    def executemany(self, sql: str, params_seq: Any) -> None:
+        normalized = " ".join(sql.split())
+        rows = [tuple(r) for r in params_seq]
+        self.conn.executemany_calls.append((normalized, rows))
+        self._check_fail(normalized)
+
+        if normalized.startswith("INSERT INTO bronze.raw_member_daily"):
+            inserted = 0
+            for row in rows:
+                key = (row[0], row[1], row[3])
+                if key not in self.conn.bronze_keys["raw_member_daily"]:
+                    self.conn.bronze_keys["raw_member_daily"].add(key)
+                    self.conn.bronze_tables["raw_member_daily"].append(row)
+                    inserted += 1
+            self.rowcount = inserted
+            return
+        if normalized.startswith("INSERT INTO bronze.raw_member_snapshot"):
+            inserted = 0
+            for row in rows:
+                key = (row[0], row[2], row[3])
+                if key not in self.conn.bronze_keys["raw_member_snapshot"]:
+                    self.conn.bronze_keys["raw_member_snapshot"].add(key)
+                    self.conn.bronze_tables["raw_member_snapshot"].append(row)
+                    inserted += 1
+            self.rowcount = inserted
+            return
+        if normalized.startswith("INSERT INTO bronze.raw_clan_meta"):
+            inserted = 0
+            for row in rows:
+                key = (row[2], row[1])
+                if key not in self.conn.bronze_keys["raw_clan_meta"]:
+                    self.conn.bronze_keys["raw_clan_meta"].add(key)
+                    self.conn.bronze_tables["raw_clan_meta"].append(row)
+                    inserted += 1
+            self.rowcount = inserted
+            return
+        if normalized.startswith("INSERT INTO gold."):
+            table_name = normalized.split("INSERT INTO gold.", 1)[1].split(" ", 1)[0]
+            self.conn.gold_tables.setdefault(table_name, []).extend(rows)
+            self.rowcount = len(rows)
+            return
+        self.rowcount = len(rows)
+
+    def fetchall(self) -> list[tuple[Any, ...]]:
+        return list(self._rows)
+
+    def fetchone(self) -> tuple[Any, ...] | None:
+        return self._rows[0] if self._rows else None
+
+
+class FakePgConn:
+    """Fake em memória de psycopg.Connection compatível com src/postgres_loader.py."""
+
     def __init__(
         self,
-        worksheets: dict[str, FakeWorksheet] | None = None,
-        basic_filters: dict[str, dict[str, Any]] | None = None,
+        *,
+        applied_migrations: set[str] | None = None,
+        fail_on: str | None = None,
+        fail_on_message: str | None = None,
     ) -> None:
-        self.worksheets: dict[str, FakeWorksheet] = dict(worksheets or {})
-        for idx, ws in enumerate(self.worksheets.values()):
-            if ws.id == 0 and idx > 0:
-                ws.id = idx
-        self.basic_filters: dict[str, dict[str, Any]] = dict(basic_filters or {})
-        self.added_titles: list[tuple[str, int, int]] = []
-        self.batch_update_calls: list[dict[str, Any]] = []
+        self.applied_migrations: set[str] = set(applied_migrations or set())
+        self.fail_on = fail_on
+        self.fail_on_message = fail_on_message
+        self.bronze_tables: dict[str, list[tuple[Any, ...]]] = {
+            "raw_member_daily": [],
+            "raw_member_snapshot": [],
+            "raw_clan_meta": [],
+        }
+        self.bronze_keys: dict[str, set[tuple[Any, ...]]] = {
+            "raw_member_daily": set(),
+            "raw_member_snapshot": set(),
+            "raw_clan_meta": set(),
+        }
+        self.gold_tables: dict[str, list[tuple[Any, ...]]] = {}
+        self.etl_runs: dict[int, dict[str, Any]] = {}
+        self.next_run_id: int = 0
+        self.executed: list[tuple[str, Any]] = []
+        self.executemany_calls: list[tuple[str, list[tuple[Any, ...]]]] = []
+        self.tx_starts: int = 0
+        self.tx_commits: int = 0
+        self.tx_rollbacks: int = 0
+        self.closed: bool = False
 
-    def worksheet(self, title: str) -> FakeWorksheet:
-        if title not in self.worksheets:
-            raise gspread.WorksheetNotFound(title)
-        return self.worksheets[title]
+    def transaction(self) -> FakePgTransaction:
+        return FakePgTransaction(self)
 
-    def add_worksheet(self, title: str, rows: int, cols: int) -> FakeWorksheet:
-        ws = FakeWorksheet(title, sheet_id=len(self.worksheets) + 1)
-        self.worksheets[title] = ws
-        self.added_titles.append((title, rows, cols))
-        return ws
+    def cursor(self) -> FakePgCursor:
+        return FakePgCursor(self)
 
-    def fetch_sheet_metadata(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        sheets_meta: list[dict[str, Any]] = []
-        for title, ws in self.worksheets.items():
-            entry: dict[str, Any] = {
-                "properties": {"sheetId": ws.id, "title": title}
-            }
-            if title in self.basic_filters:
-                entry["basicFilter"] = deepcopy(self.basic_filters[title])
-            sheets_meta.append(entry)
-        return {"sheets": sheets_meta}
-
-    def batch_update(self, body: dict[str, Any]) -> dict[str, Any]:
-        self.batch_update_calls.append(deepcopy(body))
-        for req in body.get("requests") or []:
-            if "clearBasicFilter" in req:
-                target_id = req["clearBasicFilter"].get("sheetId")
-                for title, ws in self.worksheets.items():
-                    if ws.id == target_id:
-                        self.basic_filters.pop(title, None)
-        return {}
-
-
-class FakeGspreadClient:
-    def __init__(self, spreadsheets: dict[str, FakeSpreadsheet]) -> None:
-        self.spreadsheets = spreadsheets
-        self.opened_by_key: list[str] = []
-        self.opened_by_name: list[str] = []
-
-    def open_by_key(self, key: str) -> FakeSpreadsheet:
-        self.opened_by_key.append(key)
-        return self.spreadsheets[key]
-
-    def open(self, title: str) -> FakeSpreadsheet:
-        self.opened_by_name.append(title)
-        raise AssertionError("open() por nome não deve ser usado; utilize open_by_key().")
+    def close(self) -> None:
+        self.closed = True

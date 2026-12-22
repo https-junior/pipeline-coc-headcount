@@ -44,10 +44,9 @@ jobs:
 
       - name: Executar o pipeline (main.py)
         env:
-          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPERCELL_EMAIL: ${{ secrets.SUPERCELL_EMAIL }}
           SUPERCELL_PASSWORD: ${{ secrets.SUPERCELL_PASSWORD }}
-          SPREADSHEET_ID: ${{ vars.SPREADSHEET_ID }}
           CLAN_TAG: ${{ vars.CLAN_TAG }}
           TIMEZONE: ${{ vars.TIMEZONE }}
         run: |

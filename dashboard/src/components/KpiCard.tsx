@@ -1,13 +1,17 @@
 import { HelpCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+export type KpiTone = 'default' | 'gold' | 'emerald' | 'amber' | 'crimson' | 'steel';
+
 interface KpiCardProps {
   id: string;
   label: string;
   value: string;
   unit?: string;
   sub?: ReactNode;
-  tone?: 'default' | 'gold' | 'emerald' | 'amber' | 'crimson';
+  tone?: KpiTone;
+  accentTone?: KpiTone;
+  icon?: ReactNode;
   compact?: boolean;
   onInfoClick?: () => void;
   infoLabel?: string;
@@ -20,10 +24,19 @@ export function KpiCard({
   unit,
   sub,
   tone = 'default',
+  accentTone,
+  icon,
   compact = false,
   onInfoClick,
   infoLabel = 'Ver detalhes do indicador',
 }: KpiCardProps) {
+  const cardTone = accentTone ?? tone;
+  const cardClass = [
+    'kpi-card',
+    cardTone !== 'default' ? `card-tone-${cardTone}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const valueClass = [
     'kpi-value',
     compact ? 'compact' : '',
@@ -33,10 +46,10 @@ export function KpiCard({
     .join(' ');
 
   return (
-    <article className="kpi-card" id={id}>
+    <article className={cardClass} id={id}>
       <div className="kpi-top">
         <span className="kpi-label">{label}</span>
-        {onInfoClick && (
+        {onInfoClick ? (
           <button
             type="button"
             id={`${id}-info-btn`}
@@ -47,6 +60,12 @@ export function KpiCard({
           >
             <HelpCircle size={13} aria-hidden="true" />
           </button>
+        ) : (
+          icon && (
+            <span className="kpi-icon" aria-hidden="true">
+              {icon}
+            </span>
+          )
         )}
       </div>
       <div className="kpi-value-row">

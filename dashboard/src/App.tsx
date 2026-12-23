@@ -283,7 +283,11 @@ export function App() {
         </div>
       </footer>
 
-      <MemberDrawer profile={selectedProfile} onClose={() => setSelectedMemberTag(null)} />
+      <MemberDrawer
+        profile={selectedProfile}
+        weekMetas={weekMetas}
+        onClose={() => setSelectedMemberTag(null)}
+      />
       <HealthFormulaModal
         open={formulaOpen}
         config={cs.health_score_config}

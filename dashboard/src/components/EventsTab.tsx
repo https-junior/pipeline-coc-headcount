@@ -204,9 +204,15 @@ export function EventsTab({
               label={selectedEventId === 'ALL' ? 'Eventos / Participantes' : 'Participantes'}
               value={
                 selectedEventId === 'ALL'
-                  ? `${scoped.kpis.eventsCount} • ${scoped.kpis.participantsCount}`
+                  ? String(scoped.kpis.eventsCount)
                   : String(scoped.kpis.participantsCount)
               }
+              unit={
+                selectedEventId === 'ALL'
+                  ? `• ${scoped.kpis.participantsCount} jog.`
+                  : undefined
+              }
+              accentTone="steel"
               sub={
                 selectedOption
                   ? `Semana ${formatWeekLabel(selectedOption.weekIso)}`
@@ -238,7 +244,7 @@ export function EventsTab({
                   id="kpi-ev-stars"
                   label="Média Estrelas / Ataque"
                   value={formatDecimal(scoped.kpis.avgStarsPerAttack, 2)}
-                  tone="gold"
+                  accentTone="gold"
                   sub={
                     <span className="mono coc-inline-metric">
                       <WarStarIcon size={11} />
@@ -250,6 +256,7 @@ export function EventsTab({
                   id="kpi-ev-destruction"
                   label="Média Destruição / Ataque"
                   value={formatPct(scoped.kpis.avgDestructionPerAttack, 1)}
+                  accentTone="steel"
                   sub="Destruição acumulada ÷ ataques realizados"
                 />
               </>
@@ -259,14 +266,14 @@ export function EventsTab({
                   id="kpi-ev-gold"
                   label="Ouro Total da Capital"
                   value={formatInt(scoped.kpis.totalCapitalGold)}
-                  tone="gold"
+                  accentTone="gold"
                   sub="Total no período filtrado"
                 />
                 <KpiCard
                   id="kpi-ev-gold-avg"
                   label="Ouro Médio / Ataque"
                   value={formatInt(scoped.kpis.avgGoldPerAttack)}
-                  tone="emerald"
+                  accentTone="emerald"
                   sub="Ouro total ÷ ataques realizados"
                 />
               </>
@@ -276,7 +283,7 @@ export function EventsTab({
                   id="kpi-ev-cg-points"
                   label="Pontos Jogos do Clã"
                   value={formatInt(scoped.kpis.totalClanGamesPoints)}
-                  tone="gold"
+                  accentTone="gold"
                 />
                 <KpiCard
                   id="kpi-ev-cg-avg"
@@ -286,6 +293,7 @@ export function EventsTab({
                       ? scoped.kpis.totalClanGamesPoints / scoped.kpis.participantsCount
                       : 0,
                   )}
+                  accentTone="steel"
                 />
               </>
             )}

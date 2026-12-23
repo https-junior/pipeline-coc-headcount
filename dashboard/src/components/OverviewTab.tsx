@@ -1,4 +1,4 @@
-import { AlertTriangle, Award, ChevronRight } from 'lucide-react';
+import { Activity, AlertTriangle, Award, ChevronRight, Gift, Swords, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ClanSummary, GlobalFilters, HistoryPoint, Member, WeekMeta } from '../types/dashboard';
 import {
@@ -117,7 +117,7 @@ export function OverviewTab({
       <div className="kpi-grid kpi-grid-5">
         <KpiCard
           id="kpi-avg-health"
-          label={isFilteredFromDefault ? 'Health Score Médio (Filtro)' : 'Health Score Médio (Ativos)'}
+          label={isFilteredFromDefault ? 'Health Score Médio (Filtro)' : 'Health Score Médio'}
           value={formatDecimal(displayedHealth)}
           unit="/ 100"
           tone={
@@ -142,6 +142,8 @@ export function OverviewTab({
           id="kpi-headcount"
           label="Total de Membros"
           value={formatInt(summary.active_members_count)}
+          accentTone="steel"
+          icon={<Users size={14} />}
           sub={
             <>
               <span className="mono">{summary.inactive_members_count}</span> inativos históricos •{' '}
@@ -154,7 +156,8 @@ export function OverviewTab({
           id="kpi-latest-consolidated"
           label="Ativos na Última Semana"
           value={formatPct(summary.pct_active_latest_consolidated_week)}
-          tone={summary.pct_active_latest_consolidated_week >= 70 ? 'emerald' : 'gold'}
+          accentTone={summary.pct_active_latest_consolidated_week >= 70 ? 'emerald' : 'gold'}
+          icon={<Activity size={14} />}
           sub={
             <span className="mono">
               {formatWeekLabel(summary.latest_consolidated_week)}
@@ -169,18 +172,22 @@ export function OverviewTab({
           id="kpi-current-donations"
           label="Doações Temporada Atual"
           value={formatInt(summary.current_donation_season_total)}
-          tone="gold"
+          accentTone="gold"
+          icon={<Gift size={14} />}
           sub={
             <>
-              Temporada <span className="mono">{summary.current_donation_season}</span> • Recebidas:{' '}
+              Temporada <span className="mono text-gold">{summary.current_donation_season}</span> • Recebidas:{' '}
               <span className="mono">{formatInt(summary.current_donation_season_received)}</span>
             </>
           }
         />
 
-        <article className="kpi-card kpi-card-events" id="kpi-events-summary">
+        <article className="kpi-card kpi-card-events card-tone-gold" id="kpi-events-summary">
           <div className="kpi-top">
             <span className="kpi-label">Eventos Realizados</span>
+            <span className="kpi-icon" aria-hidden="true">
+              <Swords size={14} />
+            </span>
           </div>
           <div className={`events-kpi-grid ${hasClanGames ? 'is-four' : 'is-three'}`}>
             {eventItems.map((item) => (

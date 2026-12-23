@@ -12,7 +12,7 @@ interface HeadcountTurnoverChartProps {
 const WIDTH = 640;
 const HEIGHT = 260;
 const PAD_LEFT = 42;
-const PAD_RIGHT = 18;
+const PAD_RIGHT = 38;
 const PAD_TOP = 18;
 const PAD_BOTTOM = 42;
 const INNER_W = WIDTH - PAD_LEFT - PAD_RIGHT;
@@ -81,6 +81,8 @@ export function HeadcountTurnoverChart({
 
   const zeroFlowY = PAD_TOP + INNER_H * 0.8;
   const maxBarH = INNER_H * 0.19;
+  const topFlowY = zeroFlowY - maxBarH;
+  const bottomFlowY = zeroFlowY + maxBarH;
   const barW = Math.max(2, Math.min(12, INNER_W / Math.max(points.length * 1.8, 1)));
 
   const headPath = points
@@ -88,6 +90,14 @@ export function HeadcountTurnoverChart({
     .join(' ');
 
   const labelStep = mode === 'daily' ? Math.ceil(points.length / 8) : points.length > 12 ? 2 : 1;
+  const lastIdx = points.length - 1;
+  const lastX = xFor(lastIdx);
+  const minGapToLast =
+    mode === 'daily'
+      ? 46
+      : labelStep > 1
+        ? Math.max(40, (INNER_W / Math.max(1, lastIdx)) * 1.4)
+        : 34;
   const activeHover = hoverIdx !== null && points[hoverIdx] ? points[hoverIdx] : null;
   const hoverXPct = hoverIdx !== null ? (xFor(hoverIdx) / WIDTH) * 100 : 50;
 
@@ -169,7 +179,7 @@ export function HeadcountTurnoverChart({
                   x={PAD_LEFT - 8}
                   y={y + 4}
                   textAnchor="end"
-                  fill="#76849c"
+                  fill="var(--text-muted)"
                   fontSize="10.5"
                   fontFamily="var(--font-mono)"
                 >
@@ -182,26 +192,64 @@ export function HeadcountTurnoverChart({
           <line
             x1={PAD_LEFT}
             x2={WIDTH - PAD_RIGHT}
+            y1={topFlowY}
+            y2={topFlowY}
+            stroke="rgba(255,255,255,0.04)"
+            strokeDasharray="2 4"
+          />
+          <line
+            x1={PAD_LEFT}
+            x2={WIDTH - PAD_RIGHT}
             y1={zeroFlowY}
             y2={zeroFlowY}
             stroke="rgba(255,255,255,0.14)"
           />
+          <line
+            x1={PAD_LEFT}
+            x2={WIDTH - PAD_RIGHT}
+            y1={bottomFlowY}
+            y2={bottomFlowY}
+            stroke="rgba(255,255,255,0.04)"
+            strokeDasharray="2 4"
+          />
           <text
-            x={PAD_LEFT - 8}
+            x={WIDTH - PAD_RIGHT + 6}
+            y={topFlowY + 3}
+            textAnchor="start"
+            fill="rgba(46, 196, 134, 0.78)"
+            fontSize="9.5"
+            fontFamily="var(--font-mono)"
+          >
+            +{maxFlow}
+          </text>
+          <text
+            x={WIDTH - PAD_RIGHT + 6}
             y={zeroFlowY + 3}
-            textAnchor="end"
-            fill="#76849c"
+            textAnchor="start"
+            fill="var(--text-muted)"
             fontSize="9.5"
             fontFamily="var(--font-mono)"
           >
             ±0
+          </text>
+          <text
+            x={WIDTH - PAD_RIGHT + 6}
+            y={bottomFlowY + 3}
+            textAnchor="start"
+            fill="rgba(229, 83, 91, 0.78)"
+            fontSize="9.5"
+            fontFamily="var(--font-mono)"
+          >
+            -{maxFlow}
           </text>
 
           {points.map((p, i) => {
             const x = xFor(i);
             const jH = p.joins > 0 ? Math.max(2, (p.joins / maxFlow) * maxBarH) : 0;
             const lH = p.leaves > 0 ? Math.max(2, (p.leaves / maxFlow) * maxBarH) : 0;
-            const showLabel = i % labelStep === 0 || i === points.length - 1;
+            const showLabel =
+              i === lastIdx || (i % labelStep === 0 && lastX - x >= minGapToLast);
+            const barOpacity = hoverIdx === null ? 0.72 : hoverIdx === i ? 0.95 : 0.3;
             return (
               <g key={p.key}>
                 {jH > 0 && (
@@ -212,7 +260,7 @@ export function HeadcountTurnoverChart({
                     height={jH}
                     rx="1.5"
                     fill="#2ec486"
-                    opacity={hoverIdx === null || hoverIdx === i ? 0.85 : 0.35}
+                    opacity={barOpacity}
                   />
                 )}
                 {lH > 0 && (
@@ -223,7 +271,7 @@ export function HeadcountTurnoverChart({
                     height={lH}
                     rx="1.5"
                     fill="#e5535b"
-                    opacity={hoverIdx === null || hoverIdx === i ? 0.85 : 0.35}
+                    opacity={barOpacity}
                   />
                 )}
                 {showLabel && (
@@ -231,7 +279,7 @@ export function HeadcountTurnoverChart({
                     x={x}
                     y={HEIGHT - 12}
                     textAnchor="middle"
-                    fill="#76849c"
+                    fill="var(--text-muted)"
                     fontSize="10"
                     fontFamily="var(--font-mono)"
                   >

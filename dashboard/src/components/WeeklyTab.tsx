@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { GlobalFilters, Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
@@ -76,31 +76,44 @@ export function WeeklyTab({
     });
   }, [weeklyMatrix, activeWeekMeta, memberByTag, filters, activityFilter]);
 
+  const hasCwlData = useMemo(
+    () => weekRows.some((r) => r.cwl_attacks_possible > 0 || r.cwl_attacks > 0),
+    [weekRows],
+  );
+
+  useEffect(() => {
+    if (!hasCwlData && sortKey === 'cwl') {
+      setSortKey('health_score');
+      setSortDir('desc');
+    }
+  }, [hasCwlData, sortKey]);
+
   const sortedRows = useMemo(() => {
+    const effectiveSortKey: SortKey = !hasCwlData && sortKey === 'cwl' ? 'health_score' : sortKey;
     const dir = sortDir === 'asc' ? 1 : -1;
     return [...weekRows].sort((a, b) => {
       let cmp = 0;
-      if (sortKey === 'name') {
+      if (effectiveSortKey === 'name') {
         const nameA = memberByTag.get(a.tag)?.name ?? a.name;
         const nameB = memberByTag.get(b.tag)?.name ?? b.name;
         cmp = nameA.localeCompare(nameB, 'pt-BR');
-      } else if (sortKey === 'health_score') {
+      } else if (effectiveSortKey === 'health_score') {
         cmp = a.health_score - b.health_score;
-      } else if (sortKey === 'active_overall') {
+      } else if (effectiveSortKey === 'active_overall') {
         cmp = a.active_overall - b.active_overall;
-      } else if (sortKey === 'war') {
+      } else if (effectiveSortKey === 'war') {
         cmp = (a.war_attack_rate_pct ?? -1) - (b.war_attack_rate_pct ?? -1) || a.war_attacks - b.war_attacks;
-      } else if (sortKey === 'cwl') {
+      } else if (effectiveSortKey === 'cwl') {
         cmp = (a.cwl_attack_rate_pct ?? -1) - (b.cwl_attack_rate_pct ?? -1) || a.cwl_attacks - b.cwl_attacks;
-      } else if (sortKey === 'capital') {
+      } else if (effectiveSortKey === 'capital') {
         cmp = a.capital_gold - b.capital_gold || a.capital_attacks - b.capital_attacks;
-      } else if (sortKey === 'donations') {
+      } else if (effectiveSortKey === 'donations') {
         cmp = a.donations - b.donations;
       }
       if (cmp !== 0) return cmp * dir;
       return a.name.localeCompare(b.name, 'pt-BR');
     });
-  }, [weekRows, sortKey, sortDir, memberByTag]);
+  }, [weekRows, hasCwlData, sortKey, sortDir, memberByTag]);
 
   const stats = useMemo(() => {
     const total = weekRows.length;
@@ -315,15 +328,17 @@ export function WeeklyTab({
                         Guerra {renderSortIcon('war')}
                       </button>
                     </th>
-                    <th aria-sort={sortKey === 'cwl' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                      <button
-                        type="button"
-                        className={`sort-btn ${sortKey === 'cwl' ? 'active' : ''}`}
-                        onClick={() => toggleSort('cwl')}
-                      >
-                        CWL {renderSortIcon('cwl')}
-                      </button>
-                    </th>
+                    {hasCwlData && (
+                      <th aria-sort={sortKey === 'cwl' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                        <button
+                          type="button"
+                          className={`sort-btn ${sortKey === 'cwl' ? 'active' : ''}`}
+                          onClick={() => toggleSort('cwl')}
+                        >
+                          CWL {renderSortIcon('cwl')}
+                        </button>
+                      </th>
+                    )}
                     <th aria-sort={sortKey === 'capital' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                       <button
                         type="button"
@@ -382,20 +397,13 @@ export function WeeklyTab({
                           </button>
                         </td>
                         <td className="center">
-                          {r.active_overall === 1 ? (
-                            <span className="badge badge-emerald">
-                              <CheckCircle2 size={12} aria-hidden="true" />
-                              Ativo
-                            </span>
-                          ) : (
-                            <span className="badge badge-crimson">
-                              <XCircle size={12} aria-hidden="true" />
-                              Inativo
-                            </span>
-                          )}
+                          <span className={`status-indicator ${r.active_overall === 1 ? 'is-active' : 'is-inactive'}`}>
+                            <span className="status-dot" aria-hidden="true" />
+                            <span>{r.active_overall === 1 ? 'Ativo' : 'Inativo'}</span>
+                          </span>
                         </td>
                         <td>{renderWarBadge(r)}</td>
-                        <td>{renderCwlBadge(r)}</td>
+                        {hasCwlData && <td>{renderCwlBadge(r)}</td>}
                         <td>{renderCapitalBadge(r)}</td>
                         <td className="num">
                           <span className="metric-stack" style={{ justifyContent: 'flex-end' }}>
@@ -439,24 +447,27 @@ export function WeeklyTab({
                           {formatRoleShort(displayRole)} • <span className="mono">{r.days_present}d</span> na semana
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span className={`badge ${r.active_overall === 1 ? 'badge-emerald' : 'badge-crimson'}`}>
-                          {r.active_overall === 1 ? 'Ativo' : 'Inativo'}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span className={`status-indicator ${r.active_overall === 1 ? 'is-active' : 'is-inactive'}`}>
+                          <span className="status-dot" aria-hidden="true" />
+                          <span>{r.active_overall === 1 ? 'Ativo' : 'Inativo'}</span>
                         </span>
                         <span className={`score-pill score-${getScoreTier(r.health_score)}`}>
                           {formatDecimal(r.health_score)}
                         </span>
                       </div>
                     </div>
-                    <div className="mobile-card-grid">
+                    <div className={`mobile-card-grid${hasCwlData ? '' : ' is-three'}`}>
                       <div className="mobile-kv">
                         <span className="mobile-kv-label">Guerra</span>
                         <span className="mobile-kv-value">{renderWarBadge(r)}</span>
                       </div>
-                      <div className="mobile-kv">
-                        <span className="mobile-kv-label">CWL</span>
-                        <span className="mobile-kv-value">{renderCwlBadge(r)}</span>
-                      </div>
+                      {hasCwlData && (
+                        <div className="mobile-kv">
+                          <span className="mobile-kv-label">CWL</span>
+                          <span className="mobile-kv-value">{renderCwlBadge(r)}</span>
+                        </div>
+                      )}
                       <div className="mobile-kv">
                         <span className="mobile-kv-label">Capital</span>
                         <span className="mobile-kv-value">{renderCapitalBadge(r)}</span>

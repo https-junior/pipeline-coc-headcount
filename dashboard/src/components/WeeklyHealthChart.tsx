@@ -10,7 +10,7 @@ interface WeeklyHealthChartProps {
 const WIDTH = 640;
 const HEIGHT = 260;
 const PAD_LEFT = 42;
-const PAD_RIGHT = 18;
+const PAD_RIGHT = 54;
 const PAD_TOP = 18;
 const PAD_BOTTOM = 42;
 const INNER_W = WIDTH - PAD_LEFT - PAD_RIGHT;
@@ -54,6 +54,10 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
 
   const yTicks = [0, 25, 50, 75, 100];
   const labelStep = series.length > 12 ? 2 : 1;
+  const lastIdx = series.length - 1;
+  const lastX = xFor(lastIdx);
+  const minGapToLast =
+    labelStep > 1 ? Math.max(40, (INNER_W / Math.max(1, lastIdx)) * 1.4) : 34;
   const activeHover = hoverIdx !== null && series[hoverIdx] ? series[hoverIdx] : null;
   const hoverXPct = hoverIdx !== null ? (xFor(hoverIdx) / WIDTH) * 100 : 50;
 
@@ -102,6 +106,16 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
 
           {yTicks.map((t) => {
             const y = yFor(t);
+            const isExcellent = t === 75;
+            const isGood = t === 50;
+            const strokeColor = isExcellent
+              ? 'rgba(46, 196, 134, 0.24)'
+              : isGood
+                ? 'rgba(229, 181, 79, 0.24)'
+                : t === 0
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'rgba(255,255,255,0.06)';
+            const dashArray = isExcellent || isGood ? '4 4' : t === 0 ? undefined : '3 4';
             return (
               <g key={t}>
                 <line
@@ -109,19 +123,41 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
                   x2={WIDTH - PAD_RIGHT}
                   y1={y}
                   y2={y}
-                  stroke="rgba(255,255,255,0.06)"
-                  strokeDasharray={t === 0 ? undefined : '3 4'}
+                  stroke={strokeColor}
+                  strokeDasharray={dashArray}
                 />
                 <text
                   x={PAD_LEFT - 8}
                   y={y + 4}
                   textAnchor="end"
-                  fill="#76849c"
+                  fill="var(--text-muted)"
                   fontSize="10.5"
                   fontFamily="var(--font-mono)"
                 >
                   {t}
                 </text>
+                {isExcellent && (
+                  <text
+                    x={WIDTH - PAD_RIGHT + 6}
+                    y={y + 3}
+                    textAnchor="start"
+                    fill="rgba(46, 196, 134, 0.72)"
+                    fontSize="9"
+                  >
+                    Excelente
+                  </text>
+                )}
+                {isGood && (
+                  <text
+                    x={WIDTH - PAD_RIGHT + 6}
+                    y={y + 3}
+                    textAnchor="start"
+                    fill="rgba(229, 181, 79, 0.72)"
+                    fontSize="9"
+                  >
+                    Bom
+                  </text>
+                )}
               </g>
             );
           })}
@@ -169,7 +205,8 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
 
           {series.map((w, i) => {
             const x = xFor(i);
-            const showLabel = i % labelStep === 0 || i === series.length - 1;
+            const showLabel =
+              i === lastIdx || (i % labelStep === 0 && lastX - x >= minGapToLast);
             const isHovered = hoverIdx === i;
             return (
               <g key={w.weekIso}>
@@ -194,7 +231,7 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
                     x={x}
                     y={HEIGHT - 16}
                     textAnchor="middle"
-                    fill={w.isPartial ? '#f0a457' : '#76849c'}
+                    fill={w.isPartial ? '#f0a457' : 'var(--text-muted)'}
                     fontSize="10"
                     fontFamily="var(--font-mono)"
                   >

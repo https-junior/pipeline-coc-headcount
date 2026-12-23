@@ -159,11 +159,11 @@ a:hover {
   background:
     radial-gradient(circle at 30% 20%, rgba(242, 201, 107, 0.12), transparent 60%),
     linear-gradient(160deg, #1d2638 0%, #0f141e 100%);
-  border: 1px solid rgba(229, 181, 79, 0.36);
+  border: 1px solid rgba(229, 181, 79, 0.42);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 190, 0.14),
+    inset 0 1px 0 rgba(255, 240, 190, 0.22),
     0 6px 18px rgba(0, 0, 0, 0.4),
-    0 0 16px rgba(229, 181, 79, 0.1);
+    0 0 14px rgba(229, 181, 79, 0.08);
   display: grid;
   place-items: center;
 }
@@ -175,17 +175,16 @@ a:hover {
 .clan-emblem::after {
   content: '';
   position: absolute;
-  inset: -40%;
+  inset: 0;
   z-index: 2;
   pointer-events: none;
+  border-radius: inherit;
   background: linear-gradient(
-    115deg,
-    transparent 35%,
-    rgba(255, 241, 189, 0.28) 50%,
-    transparent 65%
+    180deg,
+    rgba(255, 244, 206, 0.14) 0%,
+    rgba(255, 244, 206, 0.03) 38%,
+    transparent 58%
   );
-  transform: translateX(-140%);
-  animation: cocGoldShimmer 5.6s ease-in-out infinite;
 }
 
 .clan-badge-img {
@@ -201,26 +200,6 @@ a:hover {
 
 .clan-badge-img.is-loaded {
   opacity: 1;
-}
-
-@keyframes cocGoldShimmer {
-  0%,
-  58% {
-    transform: translateX(-140%);
-    opacity: 0;
-  }
-  64% {
-    opacity: 1;
-  }
-  88% {
-    transform: translateX(140%);
-    opacity: 1;
-  }
-  92%,
-  100% {
-    transform: translateX(140%);
-    opacity: 0;
-  }
 }
 
 .clan-title-group {
@@ -1306,11 +1285,17 @@ a:hover {
 }
 
 .rank-pos.alert {
-  color: var(--crimson);
+  width: auto;
+  min-width: 34px;
+  padding: 0 6px;
+  color: #f27c82;
   background: var(--crimson-soft);
+  border: 1px solid rgba(229, 83, 91, 0.25);
+  font-size: 0.73rem;
+  line-height: 1;
 }
 
-/* Thematic Podium Shields (1st gold shimmer, 2nd silver static, 3rd bronze static) */
+/* Thematic Podium Shields (1st gold static, 2nd silver static, 3rd bronze static) */
 .podium-badge {
   position: relative;
   display: inline-grid;
@@ -1370,35 +1355,11 @@ a:hover {
   pointer-events: none;
   clip-path: polygon(50% 13%, 86% 24%, 86% 52%, 74% 76%, 50% 95%, 26% 76%, 14% 52%, 14% 24%);
   background: linear-gradient(
-    115deg,
-    transparent 38%,
-    rgba(255, 246, 204, 0.62) 50%,
-    transparent 62%
+    180deg,
+    rgba(255, 248, 214, 0.34) 0%,
+    rgba(255, 248, 214, 0.08) 38%,
+    transparent 55%
   );
-  background-size: 320% 100%;
-  background-repeat: no-repeat;
-  background-position: 100% 0;
-  animation: cocShieldShimmer 5.6s ease-in-out infinite;
-}
-
-@keyframes cocShieldShimmer {
-  0%,
-  58% {
-    background-position: 100% 0;
-    opacity: 0;
-  }
-  64% {
-    opacity: 1;
-  }
-  88% {
-    background-position: 0% 0;
-    opacity: 1;
-  }
-  92%,
-  100% {
-    background-position: 0% 0;
-    opacity: 0;
-  }
 }
 
 .podium-badge.rank-2 .podium-rank-num {
@@ -2308,7 +2269,16 @@ a:hover {
 
 .heat-cell:hover {
   transform: scale(1.06);
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.heat-cell-partial {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.heat-cell-partial:hover {
+  opacity: 0.95;
 }
 
 .heat-absent {
@@ -2326,11 +2296,13 @@ a:hover {
 
 .heat-status-on {
   background: rgba(46, 196, 134, 0.24);
+  border-color: rgba(46, 196, 134, 0.50);
   color: #7ee3b6;
 }
 
 .heat-status-off {
-  background: rgba(229, 83, 91, 0.17);
+  background: rgba(229, 83, 91, 0.20);
+  border-color: rgba(229, 83, 91, 0.46);
   color: #f4959a;
 }
 
@@ -2338,11 +2310,46 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding: 12px 16px 14px;
+  gap: 6px 14px;
+  padding: 8px 16px;
   border-top: 1px solid var(--border-subtle);
-  font-size: 0.74rem;
+  background: rgba(13, 17, 25, 0.52);
+  font-size: 0.73rem;
   color: var(--text-secondary);
+}
+
+@media (min-width: 820px) {
+  .heatmap-legend {
+    padding: 8px 20px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .heatmap-legend {
+    border-top: none;
+  }
+}
+
+.heatmap-legend .legend-swatch {
+  width: 11px;
+  height: 11px;
+  border: 1px solid transparent;
+}
+
+.heatmap-legend .legend-swatch-partial {
+  background: rgba(217, 130, 43, 0.16);
+  border: 1px dashed rgba(217, 130, 43, 0.75);
+  opacity: 0.85;
+}
+
+.heatmap-legend-partial {
+  margin-left: 0;
+}
+
+@media (min-width: 640px) {
+  .heatmap-legend-partial {
+    margin-left: auto;
+  }
 }
 
 /* Scope notice */
@@ -2652,10 +2659,71 @@ a:hover {
   font-size: 0.78rem;
 }
 
+.season-donation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.season-donation-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.season-donation-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.season-donation-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.season-donation-badge {
+  padding: 1px 6px;
+  font-size: 0.66rem;
+  line-height: 1.35;
+}
+
+.season-donation-balance {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.season-donation-ratio {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.season-donation-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
 /* Modal */
 .modal-panel {
   width: 100%;
-  max-width: 680px;
+  max-width: 740px;
   max-height: 88vh;
   background: #10151f;
   border: 1px solid var(--border-strong);
@@ -2693,6 +2761,10 @@ a:hover {
   color: var(--text-secondary);
 }
 
+.modal-body > * {
+  flex-shrink: 0;
+}
+
 .formula-box {
   padding: 12px 14px;
   border-radius: var(--radius-sm);
@@ -2702,6 +2774,70 @@ a:hover {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.6;
+}
+
+.formula-weights {
+  white-space: nowrap;
+}
+
+.pillar-table-wrap {
+  display: none;
+  flex-shrink: 0;
+}
+
+.pillar-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pillar-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pillar-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pillar-card-name {
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.pillar-card-row {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.pillar-card-formula {
+  color: var(--text-primary);
+}
+
+.pillar-card-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .pillar-table-wrap {
+    display: block;
+  }
+
+  .pillar-cards {
+    display: none;
+  }
 }
 
 .pillar-table {
@@ -2818,8 +2954,6 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .clan-emblem::after,
-  .podium-badge.rank-1::after,
   .skeleton-box {
     animation: none !important;
   }

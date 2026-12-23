@@ -222,9 +222,13 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                 </div>
               </div>
               <div className="profile-stat">
-                <div className="profile-stat-label">Nível / Troféus</div>
+                <div className="profile-stat-label">
+                  {member.trophies > 0 ? 'Nível / Troféus' : 'Nível'}
+                </div>
                 <div className="profile-stat-value mono">
-                  Nv {member.level} • {formatInt(member.trophies)}
+                  {member.trophies > 0
+                    ? `Nv ${member.level} • ${formatInt(member.trophies)}`
+                    : `Nv ${member.level}`}
                 </div>
               </div>
               <div className="profile-stat">
@@ -372,40 +376,17 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
 
           <section>
             <h3 className="drawer-section-title">Doações por Temporada</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="season-donation-list">
               {donationsBySeason.map((d) => (
-                <div
-                  key={d.season}
-                  style={{
-                    padding: '9px 12px',
-                    borderRadius: 'var(--radius-xs)',
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontSize: '0.79rem',
-                      marginBottom: 5,
-                    }}
-                  >
-                    <span>
+                <div key={d.season} className="season-donation-card">
+                  <div className="season-donation-top">
+                    <span className="season-donation-label">
                       <strong className="mono">{formatSeasonLabel(d.season)}</strong>
                       {d.isCurrent && (
-                        <span
-                          className="badge badge-gold"
-                          style={{ marginLeft: 6, padding: '1px 6px', fontSize: '0.66rem' }}
-                        >
-                          Atual
-                        </span>
+                        <span className="badge badge-gold season-donation-badge">Atual</span>
                       )}
                     </span>
-                    <span className="mono" style={{ color: 'var(--text-secondary)' }}>
-                      <strong className="text-gold">{formatInt(d.donations)}</strong> doa •{' '}
-                      {formatInt(d.received)} rec •{' '}
+                    <span className="season-donation-balance mono">
                       <strong
                         className={
                           d.netBalance > 0
@@ -416,9 +397,18 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                         }
                       >
                         {formatSignedInt(d.netBalance)}
-                      </strong>{' '}
-                      ({formatRatio(d.donations, d.received)})
+                      </strong>
+                      <span className="season-donation-ratio">
+                        ({formatRatio(d.donations, d.received)})
+                      </span>
                     </span>
+                  </div>
+                  <div className="season-donation-meta mono">
+                    <span>
+                      <strong className="text-gold">{formatInt(d.donations)}</strong> doa
+                    </span>
+                    <span aria-hidden="true">•</span>
+                    <span>{formatInt(d.received)} rec</span>
                   </div>
                   <div className="bar-track">
                     <div

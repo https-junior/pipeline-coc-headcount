@@ -100,10 +100,11 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
           <div className="formula-box">
             <strong>Nota Semanal</strong> = soma(peso × nota do pilar) ÷ soma(pesos aplicáveis)
             <br />
-            <strong>Health Score Atual</strong> = média ponderada das últimas até 4 semanas consolidadas (40% • 30% • 20% • 10%)
+            <strong>Health Score Atual</strong> = média ponderada das últimas até 4 semanas consolidadas{' '}
+            <span className="formula-weights">(40% • 30% • 20% • 10%)</span>
           </div>
 
-          <div className="table-scroll">
+          <div className="table-scroll pillar-table-wrap">
             <table className="pillar-table">
               <thead>
                 <tr>
@@ -128,6 +129,23 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="pillar-cards" aria-label="Pilares do Clan Health Score">
+            {pillars.map((p) => (
+              <div key={p.name} className="pillar-card">
+                <div className="pillar-card-head">
+                  <strong className="pillar-card-name">{p.name}</strong>
+                  <span className="badge badge-gold badge-mono">Peso {p.weight}</span>
+                </div>
+                <div className="pillar-card-row">
+                  <span className="pillar-card-label">Aplicabilidade:</span> {p.when}
+                </div>
+                <div className="pillar-card-row pillar-card-formula">
+                  <span className="pillar-card-label">Cálculo:</span> {p.formula}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="config-grid">

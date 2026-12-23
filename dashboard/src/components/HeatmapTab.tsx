@@ -89,6 +89,7 @@ export function HeatmapTab({
     typeof window !== 'undefined' ? window.matchMedia(DESKTOP_HEATMAP_QUERY).matches : false,
   );
   const [containerWidth, setContainerWidth] = useState(0);
+  const [hasScrollRight, setHasScrollRight] = useState(false);
 
   const eligibleWeeks = useMemo(
     () => (hidePartialWeeks ? weekMetas.filter((w) => !w.isPartial) : weekMetas),
@@ -100,6 +101,12 @@ export function HeatmapTab({
     return newestFirst ? [...sliced].reverse() : sliced;
   }, [eligibleWeeks, windowSize, newestFirst]);
 
+  function updateBodyScrollCue() {
+    const body = bodyScrollRef.current;
+    if (!body) return;
+    setHasScrollRight(body.scrollWidth - body.clientWidth - body.scrollLeft > 4);
+  }
+
   useLayoutEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia(DESKTOP_HEATMAP_QUERY);
@@ -108,24 +115,25 @@ export function HeatmapTab({
     mq.addEventListener('change', updateMedia);
 
     const el = measureRef.current;
-    const updateWidth = () => {
+    const updateMeasurements = () => {
       if (el) setContainerWidth(el.clientWidth);
+      updateBodyScrollCue();
     };
-    updateWidth();
+    updateMeasurements();
 
     let observer: ResizeObserver | null = null;
     if (el && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(updateWidth);
+      observer = new ResizeObserver(updateMeasurements);
       observer.observe(el);
     }
-    window.addEventListener('resize', updateWidth, { passive: true });
+    window.addEventListener('resize', updateMeasurements, { passive: true });
 
     return () => {
       observer?.disconnect();
       mq.removeEventListener('change', updateMedia);
-      window.removeEventListener('resize', updateWidth);
+      window.removeEventListener('resize', updateMeasurements);
     };
-  }, [visibleWeeks.length]);
+  }, [visibleWeeks.length, filteredMembers.length, containerWidth]);
 
   const cellIndex = useMemo(() => {
     const map = new Map<string, WeeklyRecord>();
@@ -166,14 +174,18 @@ export function HeatmapTab({
     if (head && body && body.scrollLeft !== head.scrollLeft) {
       body.scrollLeft = head.scrollLeft;
     }
+    updateBodyScrollCue();
   }
 
-  function syncBodyScroll() {
-    const head = headBarRef.current;
-    const body = bodyScrollRef.current;
-    if (head && body && head.scrollLeft !== body.scrollLeft) {
-      head.scrollLeft = body.scrollLeft;
+  function handleBodyScroll() {
+    if (useSyncedOverflowHeader) {
+      const head = headBarRef.current;
+      const body = bodyScrollRef.current;
+      if (head && body && head.scrollLeft !== body.scrollLeft) {
+        head.scrollLeft = body.scrollLeft;
+      }
     }
+    updateBodyScrollCue();
   }
 
   function renderWeekHeaders() {
@@ -224,9 +236,9 @@ export function HeatmapTab({
       <div className="panel">
         <div
           ref={toolbarRef}
-          className={`tab-toolbar tab-toolbar-sticky${isStuck ? ' is-stuck' : ''}`}
+          className={`tab-toolbar tab-toolbar-sticky heatmap-toolbar${isStuck ? ' is-stuck' : ''}`}
         >
-          <div className="toolbar-group">
+          <div className="toolbar-group heatmap-toolbar-group">
             <div className="segmented" role="group" aria-label="Janela de semanas">
               <button
                 type="button"
@@ -260,15 +272,22 @@ export function HeatmapTab({
             <button
               type="button"
               id="heatmap-invert-order"
-              className="btn-ghost"
+              className="btn-ghost heatmap-order-btn"
+              aria-label={newestFirst ? 'Mais recente → antiga' : 'Mais antiga → recente'}
+              title={newestFirst ? 'Mais recente → antiga' : 'Mais antiga → recente'}
               onClick={() => setNewestFirst((v) => !v)}
             >
               <ArrowLeftRight size={14} aria-hidden="true" />
-              {newestFirst ? 'Mais recente → antiga' : 'Mais antiga → recente'}
+              <span className="heatmap-order-label-full">
+                {newestFirst ? 'Mais recente → antiga' : 'Mais antiga → recente'}
+              </span>
+              <span className="heatmap-order-label-short" aria-hidden="true">
+                {newestFirst ? 'Rec. → Ant.' : 'Ant. → Rec.'}
+              </span>
             </button>
           </div>
 
-          <div className="toolbar-group">
+          <div className="toolbar-group heatmap-toolbar-group">
             <div className="segmented" role="group" aria-label="Modo de cor da matriz">
               <button
                 type="button"
@@ -394,7 +413,7 @@ export function HeatmapTab({
             </p>
           </div>
         ) : (
-          <div ref={measureRef} className="heatmap-wrap">
+          <div ref={measureRef} className={`heatmap-wrap${hasScrollRight ? ' has-scroll-right' : ''}`}>
             {useSyncedOverflowHeader && (
               <div
                 ref={headBarRef}
@@ -416,7 +435,7 @@ export function HeatmapTab({
               ref={bodyScrollRef}
               className={`table-scroll${useSyncedOverflowHeader ? ' has-x-overflow' : ''}`}
               id="heatmap-scroll-container"
-              onScroll={useSyncedOverflowHeader ? syncBodyScroll : undefined}
+              onScroll={handleBodyScroll}
             >
               <table
                 className={`heatmap-table${useSyncedOverflowHeader ? ' heatmap-table-fixed' : ''}`}

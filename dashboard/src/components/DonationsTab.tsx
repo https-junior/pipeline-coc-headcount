@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpDown, Gift, Scale, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStickyToolbar } from '../hooks/useStickyToolbar';
 import type { DonationSeason, EventRecord, GlobalFilters, Member } from '../types/dashboard';
@@ -165,6 +165,20 @@ export function DonationsTab({
   const periodEnd = isAllSeasons ? allSeasonsSummary?.endDate ?? '' : selectedSeason?.end_date ?? '';
   const showPodium = sortDir === 'desc' && sortKey !== 'name';
 
+  function getPodiumRank(row: (typeof sortedRows)[number], idx: number): 1 | 2 | 3 | null {
+    const hasPositiveMetric =
+      sortKey === 'donations'
+        ? row.donations > 0
+        : sortKey === 'received'
+          ? row.received > 0
+          : sortKey === 'netBalance'
+            ? row.netBalance > 0
+            : sortKey === 'seasons'
+              ? row.seasonsCount > 0
+              : row.ratioSort > 0;
+    return showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
+  }
+
   return (
     <div id="panel-donations" role="tabpanel" aria-labelledby="tab-btn-donations" className="tab-panel">
       <div
@@ -207,7 +221,8 @@ export function DonationsTab({
           id="kpi-don-total"
           label="Total de Doações"
           value={formatInt(scoped.totals.donations)}
-          tone="gold"
+          accentTone="gold"
+          icon={<Gift size={14} />}
           sub={
             differsFromClanTotal && clanRefTotals
               ? `Total geral do clã: ${formatInt(clanRefTotals.totalDonations)}`
@@ -218,6 +233,8 @@ export function DonationsTab({
           id="kpi-don-received"
           label="Total Recebidas"
           value={formatInt(scoped.totals.received)}
+          accentTone="steel"
+          icon={<ArrowDownLeft size={14} />}
           sub={
             differsFromClanTotal && clanRefTotals
               ? `Total geral do clã: ${formatInt(clanRefTotals.totalReceived)}`
@@ -235,12 +252,15 @@ export function DonationsTab({
                 ? 'crimson'
                 : 'default'
           }
+          icon={<Scale size={14} />}
           sub="Doações − Recebidas"
         />
         <KpiCard
           id="kpi-don-ratio"
           label="Taxa Média / Doadores"
           value={formatRatio(scoped.totals.donations, scoped.totals.received)}
+          accentTone="steel"
+          icon={<Users size={14} />}
           sub={
             <>
               <span className="mono">{scoped.totals.activeDonors}</span> doadores ativos de{' '}
@@ -275,7 +295,8 @@ export function DonationsTab({
             <p>Nenhum registro de doação encontrado para os filtros aplicados.</p>
           </div>
         ) : (
-          <div className="table-scroll sticky-table-wrap" style={{ marginTop: 14 }}>
+          <>
+          <div className="table-scroll sticky-table-wrap desktop-only" style={{ marginTop: 14 }}>
             <table className="data-table" id="donations-table">
               <thead>
                 <tr>
@@ -342,18 +363,7 @@ export function DonationsTab({
               </thead>
               <tbody>
                 {sortedRows.map((row, idx) => {
-                  const hasPositiveMetric =
-                    sortKey === 'donations'
-                      ? row.donations > 0
-                      : sortKey === 'received'
-                        ? row.received > 0
-                        : sortKey === 'netBalance'
-                          ? row.netBalance > 0
-                          : sortKey === 'seasons'
-                            ? row.seasonsCount > 0
-                            : row.ratioSort > 0;
-                  const podiumRank =
-                    showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
+                  const podiumRank = getPodiumRank(row, idx);
                   return (
                     <tr
                       key={row.tag}
@@ -453,6 +463,176 @@ export function DonationsTab({
               </tfoot>
             </table>
           </div>
+
+          <div className="mobile-only mobile-cards-list" id="donations-mobile-cards">
+            <div className="mobile-sort-bar">
+              <label htmlFor="donations-mobile-sort" className="mobile-sort-label">
+                Ordenar por
+              </label>
+              <div className="mobile-sort-controls">
+                <select
+                  id="donations-mobile-sort"
+                  className="select-field mobile-sort-select"
+                  value={sortKey}
+                  onChange={(e) => {
+                    const nextKey = e.target.value as SortKey;
+                    setSortKey(nextKey);
+                    setSortDir(nextKey === 'name' ? 'asc' : 'desc');
+                  }}
+                >
+                  <option value="donations">Doações</option>
+                  <option value="received">Recebidas</option>
+                  <option value="netBalance">Saldo Líquido</option>
+                  <option value="ratio">Taxa</option>
+                  {isAllSeasons && <option value="seasons">Temporadas</option>}
+                  <option value="name">Nome (A–Z)</option>
+                </select>
+                <button
+                  type="button"
+                  id="donations-mobile-sort-dir"
+                  className="btn-ghost mobile-sort-dir-btn"
+                  aria-label={sortDir === 'asc' ? 'Ordem crescente' : 'Ordem decrescente'}
+                  title={sortDir === 'asc' ? 'Ordem crescente' : 'Ordem decrescente'}
+                  onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                >
+                  {sortDir === 'asc' ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+
+            {sortedRows.map((row, idx) => {
+              const podiumRank = getPodiumRank(row, idx);
+              return (
+                <button
+                  key={`mob-${row.tag}`}
+                  type="button"
+                  className={`mobile-member-card${podiumRank === 1 ? ' is-podium-1' : ''}`}
+                  onClick={() => onSelectMember(row.tag)}
+                >
+                  <div className="mobile-card-head">
+                    <div className="mobile-card-identity">
+                      {showPodium && (
+                        <span className="table-rank-slot">
+                          {podiumRank ? (
+                            <PodiumBadge rank={podiumRank} size="sm" />
+                          ) : (
+                            <span className="table-rank-num">{idx + 1}</span>
+                          )}
+                        </span>
+                      )}
+                      <div className="mobile-card-title-wrap">
+                        <div className="rank-name">{row.name}</div>
+                        <div className="rank-meta">
+                          <span>{formatRoleShort(row.role)}</span>
+                          {row.status === 'INATIVO' && (
+                            <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
+                              Inativo
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mobile-card-highlight">
+                      <span
+                        className={`mono mobile-card-metric-main ${row.donations > 0 ? 'text-gold' : ''}`}
+                        style={{ color: row.donations > 0 ? undefined : 'var(--text-muted)' }}
+                      >
+                        {formatInt(row.donations)}
+                      </span>
+                      <span className="mobile-card-metric-sub">doações</span>
+                    </div>
+                  </div>
+
+                  <div className="bar-track mobile-card-bar" aria-hidden="true">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${Math.min(100, (row.donations / maxDonation) * 100)}%` }}
+                    />
+                  </div>
+
+                  <div className={`mobile-card-grid${isAllSeasons ? '' : ' is-cols-3'}`}>
+                    <div className="mobile-kv">
+                      <span className="mobile-kv-label">Recebidas</span>
+                      <span className="mobile-kv-value">{formatInt(row.received)}</span>
+                    </div>
+                    <div className="mobile-kv">
+                      <span className="mobile-kv-label">Saldo Líquido</span>
+                      <span
+                        className={`mobile-kv-value ${
+                          row.netBalance > 0
+                            ? 'text-emerald'
+                            : row.netBalance < 0
+                              ? 'text-crimson'
+                              : ''
+                        }`}
+                        style={{ fontWeight: 700 }}
+                      >
+                        {formatSignedInt(row.netBalance)}
+                      </span>
+                    </div>
+                    <div className="mobile-kv">
+                      <span className="mobile-kv-label">Taxa</span>
+                      <span className="mobile-kv-value">{formatRatio(row.donations, row.received)}</span>
+                    </div>
+                    {isAllSeasons && (
+                      <div className="mobile-kv">
+                        <span className="mobile-kv-label">Temporadas</span>
+                        <span className="mobile-kv-value">{row.seasonsCount}</span>
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+
+            <div className="mobile-summary-card" id="donations-mobile-footer">
+              <div className="mobile-card-head">
+                <span className="mobile-summary-title">
+                  Total ({scoped.totals.totalMembers} {scoped.totals.totalMembers === 1 ? 'membro' : 'membros'})
+                </span>
+                <div className="mobile-card-highlight">
+                  <span className="mono mobile-card-metric-main text-gold">
+                    {formatInt(scoped.totals.donations)}
+                  </span>
+                  <span className="mobile-card-metric-sub">doações</span>
+                </div>
+              </div>
+              <div className={`mobile-card-grid${isAllSeasons ? '' : ' is-cols-3'}`}>
+                <div className="mobile-kv">
+                  <span className="mobile-kv-label">Recebidas</span>
+                  <span className="mobile-kv-value">{formatInt(scoped.totals.received)}</span>
+                </div>
+                <div className="mobile-kv">
+                  <span className="mobile-kv-label">Saldo Líquido</span>
+                  <span
+                    className={`mobile-kv-value ${
+                      scoped.totals.netBalance > 0
+                        ? 'text-emerald'
+                        : scoped.totals.netBalance < 0
+                          ? 'text-crimson'
+                          : ''
+                    }`}
+                    style={{ fontWeight: 700 }}
+                  >
+                    {formatSignedInt(scoped.totals.netBalance)}
+                  </span>
+                </div>
+                <div className="mobile-kv">
+                  <span className="mobile-kv-label">Taxa</span>
+                  <span className="mobile-kv-value">
+                    {formatRatio(scoped.totals.donations, scoped.totals.received)}
+                  </span>
+                </div>
+                {isAllSeasons && (
+                  <div className="mobile-kv">
+                    <span className="mobile-kv-label">Temporadas</span>
+                    <span className="mobile-kv-value">{seasons.length}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          </>
         )}
 
         {differsFromClanTotal && clanRefTotals && (

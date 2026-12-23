@@ -258,7 +258,7 @@ export function MemberDrawer({ profile, weekMetas, onClose }: MemberDrawerProps)
                 <div className="profile-stat-label">Retornos</div>
                 <div className="profile-stat-value mono">{member.returns_count}</div>
               </div>
-              <div className="profile-stat">
+              <div className="profile-stat profile-stat-streak">
                 <div className="profile-stat-label">Sequência Inativa</div>
                 <div
                   className={`profile-stat-value mono ${

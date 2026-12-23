@@ -14,8 +14,8 @@ interface FilterBarProps {
 }
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: 'ATIVO', label: 'ATIVOS' },
-  { value: 'INATIVO', label: 'INATIVOS' },
+  { value: 'ATIVO', label: 'NO CLÃ' },
+  { value: 'INATIVO', label: 'EX-MEMBROS' },
   { value: 'ALL', label: 'TODOS' },
 ];
 
@@ -130,7 +130,7 @@ export function FilterBar({
             className={`filter-collapsible ${mobileExpanded ? 'open' : ''}`}
           >
             <div className="filter-controls-left">
-              <div className="segmented" role="group" aria-label="Filtrar por status do membro">
+              <div className="segmented" role="group" aria-label="Filtrar por vínculo com o clã">
                 {STATUS_OPTIONS.map((opt) => {
                   const count =
                     opt.value === 'ATIVO'

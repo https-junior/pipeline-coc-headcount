@@ -299,14 +299,24 @@ export function OverviewTab({
                   onClick={() => onSelectMember(m.tag)}
                 >
                   <div className="rank-left">
-                    <span className="rank-pos alert">{m.inactive_weeks_streak}</span>
+                    <span
+                      className="rank-pos alert"
+                      title={`${m.inactive_weeks_streak} ${m.inactive_weeks_streak === 1 ? 'semana' : 'semanas'} sem contribuir`}
+                    >
+                      {m.inactive_weeks_streak}s
+                    </span>
                     <div className="rank-info">
                       <div className="rank-name">{m.name}</div>
                       <div className="rank-meta">
-                        <span className="mono">{m.inactive_weeks_streak}</span>{' '}
-                        {m.inactive_weeks_streak === 1 ? 'semana sem contribuir' : 'semanas sem contribuir'}
-                        {' • '}
-                        {formatRoleShort(m.role)}
+                        <span>
+                          <span className="mono">{m.inactive_weeks_streak}</span>
+                          {'\u00A0'}
+                          {m.inactive_weeks_streak === 1 ? 'semana sem contribuir' : 'semanas sem contribuir'}
+                        </span>
+                        <span className="rank-meta-sep" aria-hidden="true">
+                          •
+                        </span>
+                        <span>{formatRoleShort(m.role)}</span>
                       </div>
                     </div>
                   </div>

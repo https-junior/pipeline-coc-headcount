@@ -33,6 +33,14 @@ type SortKey =
   | 'avgGold'
   | 'clanGames';
 
+function getAttackRateBadgeTone(rate: number | null): 'emerald' | 'gold' | 'amber' | 'crimson' {
+  const value = rate ?? 0;
+  if (value >= 90) return 'emerald';
+  if (value >= 75) return 'gold';
+  if (value >= 50) return 'amber';
+  return 'crimson';
+}
+
 export function EventsTab({
   events,
   dedupTotals,
@@ -446,13 +454,7 @@ export function EventsTab({
                           </td>
                           <td className="num">
                             <span
-                              className={`badge badge-mono badge-${
-                                (row.attackRatePct ?? 0) >= 100
-                                  ? 'emerald'
-                                  : (row.attackRatePct ?? 0) >= 50
-                                    ? 'amber'
-                                    : 'crimson'
-                              }`}
+                              className={`badge badge-mono badge-${getAttackRateBadgeTone(row.attackRatePct)}`}
                             >
                               {formatPct(row.attackRatePct, 1)}
                             </span>
@@ -464,9 +466,11 @@ export function EventsTab({
                                   <strong className="mono text-gold">
                                     {formatDecimal(row.avgStarsPerAttack, 2)}
                                   </strong>
-                                  <span className="metric-sub coc-inline-metric">
+                                  <span className="metric-sub coc-inline-metric" style={{ gap: 0 }}>
                                     <span>({row.stars}</span>
-                                    <WarStarIcon size={11} />
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 1 }}>
+                                      <WarStarIcon size={11} />
+                                    </span>
                                     <span>)</span>
                                   </span>
                                 </span>

@@ -1,7 +1,7 @@
 import { ArrowLeftRight } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickyToolbar } from '../hooks/useStickyToolbar';
-import type { Member, WeekMeta, WeeklyRecord } from '../types/dashboard';
+import type { Member, ScoreTier, WeekMeta, WeeklyRecord } from '../types/dashboard';
 import {
   formatDecimal,
   formatInt,
@@ -26,18 +26,48 @@ const DESKTOP_HEATMAP_QUERY = '(min-width: 1080px)';
 const MEMBER_COL_WIDTH = 220;
 const WEEK_COL_WIDTH = 58;
 
-function getHeatStyle(score: number): { background: string; color: string } {
-  const tier = getScoreTier(score);
-  if (tier === 'high') {
-    return { background: 'rgba(46, 196, 134, 0.28)', color: '#9cf0ca' };
-  }
-  if (tier === 'good') {
-    return { background: 'rgba(229, 181, 79, 0.24)', color: '#f7d98e' };
-  }
-  if (tier === 'mid') {
-    return { background: 'rgba(217, 130, 43, 0.26)', color: '#f5be84' };
-  }
-  return { background: 'rgba(229, 83, 91, 0.19)', color: '#f4a1a6' };
+interface HeatCellStyle {
+  background: string;
+  borderColor: string;
+  color: string;
+}
+
+const HEAT_TIER_STYLES: Record<ScoreTier, HeatCellStyle> = {
+  high: {
+    background: 'rgba(46, 196, 134, 0.24)',
+    borderColor: 'rgba(46, 196, 134, 0.52)',
+    color: '#9cf0ca',
+  },
+  good: {
+    background: 'rgba(88, 166, 255, 0.20)',
+    borderColor: 'rgba(88, 166, 255, 0.50)',
+    color: '#a8d1ff',
+  },
+  mid: {
+    background: 'rgba(224, 118, 34, 0.24)',
+    borderColor: 'rgba(224, 118, 34, 0.54)',
+    color: '#ffb97d',
+  },
+  low: {
+    background: 'rgba(229, 83, 91, 0.20)',
+    borderColor: 'rgba(229, 83, 91, 0.48)',
+    color: '#f7a1a6',
+  },
+};
+
+const HEAT_STATUS_LEGEND_STYLES = {
+  on: {
+    background: 'rgba(46, 196, 134, 0.24)',
+    borderColor: 'rgba(46, 196, 134, 0.50)',
+  },
+  off: {
+    background: 'rgba(229, 83, 91, 0.20)',
+    borderColor: 'rgba(229, 83, 91, 0.46)',
+  },
+};
+
+function getHeatStyle(score: number): HeatCellStyle {
+  return HEAT_TIER_STYLES[getScoreTier(score)];
 }
 
 export function HeatmapTab({
@@ -277,6 +307,84 @@ export function HeatmapTab({
           </div>
         </div>
 
+        <div className="heatmap-legend">
+          {colorMode === 'score' ? (
+            <>
+              <span className="legend-item">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    background: HEAT_TIER_STYLES.high.background,
+                    borderColor: HEAT_TIER_STYLES.high.borderColor,
+                  }}
+                />
+                75–100 Excelente
+              </span>
+              <span className="legend-item">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    background: HEAT_TIER_STYLES.good.background,
+                    borderColor: HEAT_TIER_STYLES.good.borderColor,
+                  }}
+                />
+                50–74 Bom
+              </span>
+              <span className="legend-item">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    background: HEAT_TIER_STYLES.mid.background,
+                    borderColor: HEAT_TIER_STYLES.mid.borderColor,
+                  }}
+                />
+                25–49 Atenção
+              </span>
+              <span className="legend-item">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    background: HEAT_TIER_STYLES.low.background,
+                    borderColor: HEAT_TIER_STYLES.low.borderColor,
+                  }}
+                />
+                0–24 Crítico
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="legend-item">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    background: HEAT_STATUS_LEGEND_STYLES.on.background,
+                    borderColor: HEAT_STATUS_LEGEND_STYLES.on.borderColor,
+                  }}
+                />
+                AT = Ativo Geral
+              </span>
+              <span className="legend-item">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    background: HEAT_STATUS_LEGEND_STYLES.off.background,
+                    borderColor: HEAT_STATUS_LEGEND_STYLES.off.borderColor,
+                  }}
+                />
+                IN = Sem contribuição
+              </span>
+            </>
+          )}
+          {!hidePartialWeeks && visibleWeeks.some((w) => w.isPartial) && (
+            <span className="legend-item heatmap-legend-partial">
+              <span className="legend-swatch legend-swatch-partial" aria-hidden="true" />
+              <span>
+                <span className="heatmap-week-partial mono">*</span> Semana parcial (&lt; 4 dias coletados)
+              </span>
+            </span>
+          )}
+        </div>
+
         {sortedMembers.length === 0 || visibleWeeks.length === 0 ? (
           <div className="panel-body empty-state">
             <p>
@@ -352,7 +460,7 @@ export function HeatmapTab({
                             <td key={`${m.tag}-${w.weekIso}`}>
                               <button
                                 type="button"
-                                className={`heat-cell ${isActive ? 'heat-status-on' : 'heat-status-off'}`}
+                                className={`heat-cell ${isActive ? 'heat-status-on' : 'heat-status-off'}${w.isPartial ? ' heat-cell-partial' : ''}`}
                                 title={title}
                                 aria-label={title}
                                 onClick={() => onSelectMember(m.tag)}
@@ -367,7 +475,7 @@ export function HeatmapTab({
                           <td key={`${m.tag}-${w.weekIso}`}>
                             <button
                               type="button"
-                              className="heat-cell"
+                              className={`heat-cell${w.isPartial ? ' heat-cell-partial' : ''}`}
                               style={st}
                               title={title}
                               aria-label={title}
@@ -385,45 +493,6 @@ export function HeatmapTab({
             </div>
           </div>
         )}
-
-        <div className="heatmap-legend">
-          {colorMode === 'score' ? (
-            <>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: 'rgba(46,196,134,0.35)' }} />
-                75–100 Excelente
-              </span>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: 'rgba(229,181,79,0.32)' }} />
-                50–74 Bom
-              </span>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: 'rgba(217,130,43,0.32)' }} />
-                25–49 Atenção
-              </span>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: 'rgba(229,83,91,0.26)' }} />
-                0–24 Crítico
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: 'rgba(46,196,134,0.35)' }} />
-                AT = Ativo Geral
-              </span>
-              <span className="legend-item">
-                <span className="legend-swatch" style={{ background: 'rgba(229,83,91,0.26)' }} />
-                IN = Sem contribuição
-              </span>
-            </>
-          )}
-          {!hidePartialWeeks && visibleWeeks.some((w) => w.isPartial) && (
-            <span className="legend-item" style={{ marginLeft: 'auto' }}>
-              <span className="heatmap-week-partial mono">*</span> Semana parcial (&lt; 4 dias coletados)
-            </span>
-          )}
-        </div>
       </div>
     </div>
   );

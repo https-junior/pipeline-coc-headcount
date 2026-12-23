@@ -1,5 +1,6 @@
 import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { WeekMeta } from '../types/dashboard';
 import type { MemberProfileData } from '../utils/analytics';
 import {
   formatDateBR,
@@ -19,6 +20,7 @@ import { CapitalGoldIcon, TownHallBadge, WarShieldIcon, WarStarIcon } from './Co
 import { MemberHealthSparkline } from './MemberHealthSparkline';
 
 const CLOSE_DURATION_MS = 230;
+const INITIAL_EVENTS_LIMIT = 6;
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -27,19 +29,22 @@ function prefersReducedMotion(): boolean {
 
 interface MemberDrawerProps {
   profile: MemberProfileData | null;
+  weekMetas: WeekMeta[];
   onClose: () => void;
 }
 
-export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
+export function MemberDrawer({ profile, weekMetas, onClose }: MemberDrawerProps) {
   const [renderedProfile, setRenderedProfile] = useState<MemberProfileData | null>(profile);
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showAllEvents, setShowAllEvents] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (profile) {
       setRenderedProfile(profile);
       setCopied(false);
+      setShowAllEvents(false);
 
       if (prefersReducedMotion()) {
         setIsOpen(true);
@@ -270,7 +275,7 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
             <h3 className="drawer-section-title">
               Evolução Semanal do Health Score ({weeklyHistory.length} sem)
             </h3>
-            <MemberHealthSparkline history={weeklyHistory} />
+            <MemberHealthSparkline history={weeklyHistory} weekMetas={weekMetas} />
           </section>
 
           <section>
@@ -333,44 +338,60 @@ export function MemberDrawer({ profile, onClose }: MemberDrawerProps) {
                 Nenhuma participação em Guerra, CWL ou Capital registrada.
               </p>
             ) : (
-              <div className="mini-event-list">
-                {combatEvents.slice(0, 20).map((ev) => (
-                  <div key={`${ev.event_type}-${ev.event_id}`} className="mini-event-row">
-                    <div>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {formatEventLabel(ev.event_type, ev.event_id, ev.start_date, ev.end_date)}
-                      </div>
-                      <div className="mono" style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
-                        {formatWeekLabel(ev.week_iso)}
-                      </div>
-                    </div>
-                    <div className="mono" style={{ textAlign: 'right' }}>
+              <>
+                <div className="mini-event-list">
+                  {(showAllEvents ? combatEvents : combatEvents.slice(0, INITIAL_EVENTS_LIMIT)).map((ev) => (
+                    <div key={`${ev.event_type}-${ev.event_id}`} className="mini-event-row">
                       <div>
-                        <strong>
-                          {ev.attacks}/{ev.attack_limit}
-                        </strong>{' '}
-                        atq
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                          {formatEventLabel(ev.event_type, ev.event_id, ev.start_date, ev.end_date)}
+                        </div>
+                        <div className="mono" style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
+                          {formatWeekLabel(ev.week_iso)}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--gold-bright)' }}>
-                        {ev.event_type === 'CAPITAL' ? (
-                          <span className="coc-inline-metric coc-inline-metric-end">
-                            <CapitalGoldIcon size={11} />
-                            <span>{formatInt(ev.capital_gold)} ouro</span>
-                          </span>
-                        ) : (
-                          <span className="coc-inline-metric coc-inline-metric-end">
-                            <span>{ev.stars}</span>
-                            <WarStarIcon size={11} />
-                            <span>
-                              • {ev.attacks > 0 ? `${formatDecimal(ev.destruction / ev.attacks, 0)}%` : '—'}
+                      <div className="mono" style={{ textAlign: 'right' }}>
+                        <div>
+                          <strong>
+                            {ev.attacks}/{ev.attack_limit}
+                          </strong>{' '}
+                          atq
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--gold-bright)' }}>
+                          {ev.event_type === 'CAPITAL' ? (
+                            <span className="coc-inline-metric coc-inline-metric-end">
+                              <CapitalGoldIcon size={11} />
+                              <span>{formatInt(ev.capital_gold)} ouro</span>
                             </span>
-                          </span>
-                        )}
+                          ) : (
+                            <span className="coc-inline-metric coc-inline-metric-end">
+                              <span>{ev.stars}</span>
+                              <WarStarIcon size={11} />
+                              <span>
+                                • {ev.attacks > 0 ? `${formatDecimal(ev.destruction / ev.attacks, 0)}%` : '—'}
+                              </span>
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
+                  ))}
+                </div>
+                {combatEvents.length > INITIAL_EVENTS_LIMIT && (
+                  <div className="mini-event-footer">
+                    <button
+                      type="button"
+                      id="btn-toggle-drawer-events"
+                      className="btn-ghost"
+                      onClick={() => setShowAllEvents((prev) => !prev)}
+                    >
+                      {showAllEvents
+                        ? 'Mostrar menos'
+                        : `Ver mais eventos (${combatEvents.length - INITIAL_EVENTS_LIMIT})`}
+                    </button>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
           </section>
 

@@ -108,11 +108,13 @@ export function Header({ summary, generatedAt, onOpenFormula }: HeaderProps) {
             <button
               type="button"
               id="btn-open-formula-header"
-              className="btn-ghost"
+              className="btn-ghost header-formula-btn"
               onClick={onOpenFormula}
+              aria-label="Abrir fórmula do Health Score"
             >
               <Info size={14} className="text-gold" aria-hidden="true" />
-              Fórmula do Health Score
+              <span className="formula-label-full">Fórmula do Health Score</span>
+              <span className="formula-label-short" aria-hidden="true">Fórmula</span>
             </button>
           </div>
         </div>

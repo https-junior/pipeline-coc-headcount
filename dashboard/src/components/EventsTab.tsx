@@ -111,6 +111,14 @@ export function EventsTab({
     setSortDir('desc');
   }
 
+  function handleSelectEventId(nextId: string) {
+    setSelectedEventId(nextId);
+    if (nextId !== 'ALL' && sortKey === 'participations') {
+      setSortKey(eventType === 'CAPITAL' ? 'gold' : eventType === 'JOGOS_CLA' ? 'clanGames' : 'attacks');
+      setSortDir('desc');
+    }
+  }
+
   function toggleSort(nextKey: SortKey) {
     if (sortKey === nextKey) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -134,6 +142,16 @@ export function EventsTab({
 
   const isCombat = eventType === 'GUERRA' || eventType === 'LIGA';
   const showPodium = sortDir === 'desc' && sortKey !== 'name';
+
+  function getPodiumRank(row: (typeof sortedRows)[number], idx: number): 1 | 2 | 3 | null {
+    const hasPositiveMetric =
+      eventType === 'CAPITAL'
+        ? row.capitalGold > 0
+        : eventType === 'JOGOS_CLA'
+          ? row.clanGamesPoints > 0
+          : row.attacks > 0;
+    return showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
+  }
 
   return (
     <div id="panel-events" role="tabpanel" aria-labelledby="tab-btn-events" className="tab-panel">
@@ -167,7 +185,7 @@ export function EventsTab({
                 id="event-id-select"
                 className="select-field"
                 value={selectedEventId}
-                onChange={(e) => setSelectedEventId(e.target.value)}
+                onChange={(e) => handleSelectEventId(e.target.value)}
               >
                 <option value="ALL">
                   Todos os eventos ({scoped.eventOptions.length})
@@ -305,7 +323,8 @@ export function EventsTab({
                 <p>Nenhum participante corresponde aos filtros aplicados.</p>
               </div>
             ) : (
-              <div className="table-scroll sticky-table-wrap">
+              <>
+              <div className="table-scroll sticky-table-wrap desktop-only">
                 <table className="data-table" id="events-table">
                   <thead>
                     <tr>
@@ -409,14 +428,7 @@ export function EventsTab({
                   </thead>
                   <tbody>
                     {sortedRows.map((row, idx) => {
-                      const hasPositiveMetric =
-                        eventType === 'CAPITAL'
-                          ? row.capitalGold > 0
-                          : eventType === 'JOGOS_CLA'
-                            ? row.clanGamesPoints > 0
-                            : row.attacks > 0;
-                      const podiumRank =
-                        showPodium && idx < 3 && hasPositiveMetric ? ((idx + 1) as 1 | 2 | 3) : null;
+                      const podiumRank = getPodiumRank(row, idx);
                       return (
                         <tr
                           key={row.tag}
@@ -511,6 +523,166 @@ export function EventsTab({
                   </tbody>
                 </table>
               </div>
+
+              <div className="mobile-only mobile-cards-list" id="events-mobile-cards">
+                <div className="mobile-sort-bar">
+                  <label htmlFor="events-mobile-sort" className="mobile-sort-label">
+                    Ordenar por
+                  </label>
+                  <div className="mobile-sort-controls">
+                    <select
+                      id="events-mobile-sort"
+                      className="select-field mobile-sort-select"
+                      value={sortKey}
+                      onChange={(e) => {
+                        const nextKey = e.target.value as SortKey;
+                        setSortKey(nextKey);
+                        setSortDir(nextKey === 'name' ? 'asc' : 'desc');
+                      }}
+                    >
+                      {selectedEventId === 'ALL' && <option value="participations">Eventos</option>}
+                      <option value="attacks">Ataques</option>
+                      <option value="rate">Aproveitamento</option>
+                      {isCombat && <option value="avgStars">Estrelas / Atq</option>}
+                      {isCombat && <option value="avgDestruction">Destruição / Atq</option>}
+                      {eventType === 'CAPITAL' && <option value="gold">Ouro Total</option>}
+                      {eventType === 'CAPITAL' && <option value="avgGold">Ouro / Atq</option>}
+                      {eventType === 'JOGOS_CLA' && <option value="clanGames">Pontos</option>}
+                      <option value="name">Nome (A–Z)</option>
+                    </select>
+                    <button
+                      type="button"
+                      id="events-mobile-sort-dir"
+                      className="btn-ghost mobile-sort-dir-btn"
+                      aria-label={sortDir === 'asc' ? 'Ordem crescente' : 'Ordem decrescente'}
+                      title={sortDir === 'asc' ? 'Ordem crescente' : 'Ordem decrescente'}
+                      onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                    >
+                      {sortDir === 'asc' ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </div>
+
+                {sortedRows.map((row, idx) => {
+                  const podiumRank = getPodiumRank(row, idx);
+                  return (
+                    <button
+                      key={`mob-${row.tag}`}
+                      type="button"
+                      className={`mobile-member-card${podiumRank === 1 ? ' is-podium-1' : ''}`}
+                      onClick={() => onSelectMember(row.tag)}
+                    >
+                      <div className="mobile-card-head">
+                        <div className="mobile-card-identity">
+                          {showPodium && (
+                            <span className="table-rank-slot">
+                              {podiumRank ? (
+                                <PodiumBadge rank={podiumRank} size="sm" />
+                              ) : (
+                                <span className="table-rank-num">{idx + 1}</span>
+                              )}
+                            </span>
+                          )}
+                          <div className="mobile-card-title-wrap">
+                            <div className="rank-name">{row.name}</div>
+                            <div className="rank-meta">
+                              <span>{formatRoleShort(row.role)}</span>
+                              {row.status === 'INATIVO' && (
+                                <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
+                                  Inativo
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        {eventType === 'JOGOS_CLA' ? (
+                          <span className="badge badge-mono badge-gold">
+                            {formatInt(row.clanGamesPoints)} pts
+                          </span>
+                        ) : (
+                          <span
+                            className={`badge badge-mono badge-${getAttackRateBadgeTone(row.attackRatePct)}`}
+                          >
+                            {formatPct(row.attackRatePct, 1)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div
+                        className={`mobile-card-grid${
+                          eventType === 'JOGOS_CLA'
+                            ? selectedEventId === 'ALL'
+                              ? ' is-cols-3'
+                              : ''
+                            : selectedEventId === 'ALL'
+                              ? ''
+                              : ' is-cols-3'
+                        }`}
+                      >
+                        {selectedEventId === 'ALL' && (
+                          <div className="mobile-kv">
+                            <span className="mobile-kv-label">Eventos</span>
+                            <span className="mobile-kv-value">{row.participations}</span>
+                          </div>
+                        )}
+                        <div className="mobile-kv">
+                          <span className="mobile-kv-label">Ataques</span>
+                          <span className="mobile-kv-value">
+                            {row.attacks}/{row.attackLimit}
+                          </span>
+                        </div>
+                        {eventType === 'JOGOS_CLA' && (
+                          <div className="mobile-kv">
+                            <span className="mobile-kv-label">Aproveit.</span>
+                            <span className="mobile-kv-value">{formatPct(row.attackRatePct, 1)}</span>
+                          </div>
+                        )}
+                        {isCombat && (
+                          <>
+                            <div className="mobile-kv">
+                              <span className="mobile-kv-label">Estrelas / Atq</span>
+                              <span className="mobile-kv-value">
+                                <span className="coc-inline-metric">
+                                  <strong className="text-gold">{formatDecimal(row.avgStarsPerAttack, 2)}</strong>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                    ({row.stars}
+                                  </span>
+                                  <WarStarIcon size={10} />
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>)</span>
+                                </span>
+                              </span>
+                            </div>
+                            <div className="mobile-kv">
+                              <span className="mobile-kv-label">Destruição / Atq</span>
+                              <span className="mobile-kv-value">
+                                {formatPct(row.avgDestructionPerAttack, 1)}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                        {eventType === 'CAPITAL' && (
+                          <>
+                            <div className="mobile-kv">
+                              <span className="mobile-kv-label">Ouro Total</span>
+                              <span className="mobile-kv-value">
+                                <span className="coc-inline-metric text-gold" style={{ fontWeight: 700 }}>
+                                  <CapitalGoldIcon size={11} />
+                                  <span>{formatInt(row.capitalGold)}</span>
+                                </span>
+                              </span>
+                            </div>
+                            <div className="mobile-kv">
+                              <span className="mobile-kv-label">Ouro / Atq</span>
+                              <span className="mobile-kv-value">{formatInt(row.avgGoldPerAttack)}</span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              </>
             )}
           </div>
         </>

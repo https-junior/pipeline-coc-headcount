@@ -101,6 +101,8 @@ _WEEKLY_SPEC: list[tuple[str, str, str]] = [
     ("ATIVO_CAPITAL", "active_capital", "int"),
     ("ATIVO_DOACAO", "active_donation", "int"),
     ("ATIVO_GERAL", "active_overall", "int"),
+    ("META_DOACOES_SEMANA", "donation_goal_week", "int"),
+    ("LIMIAR_ATIVO_DOACAO_SEMANA", "donation_active_threshold_week", "int"),
     ("HEALTH_SCORE_SEMANAL", "health_score", "float"),
 ]
 

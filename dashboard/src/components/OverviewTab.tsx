@@ -287,7 +287,12 @@ export function OverviewTab({
               </h2>
               <p className="panel-subtitle">
                 Baseada apenas em semanas consolidadas sem contribuição real (guerra, CWL, capital ou
-                doação ≥ {summary.health_score_config.limiar_ativo_doacao_semanal})
+                doação ≥ {formatPct(summary.health_score_config.limiar_ativo_doacao_pct * 100, 0)} da meta
+                semanal (
+                {Math.round(summary.health_score_config.meta_doacoes_min * summary.health_score_config.limiar_ativo_doacao_pct)}
+                –
+                {Math.round(summary.health_score_config.meta_doacoes_max * summary.health_score_config.limiar_ativo_doacao_pct)}
+                ))
               </p>
             </div>
           </div>

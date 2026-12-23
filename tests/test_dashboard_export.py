@@ -97,6 +97,17 @@ def test_exportar_dashboard_json_schema_sem_nan_e_sem_segredos(tmp_path):
     assert payload["weekly_matrix"][0]["cwl_attack_rate_pct"] is None
     assert payload["donation_seasons"][0]["total_donations"] == 300
 
+    row = payload["weekly_matrix"][0]
+    assert type(row["donation_goal_week"]) is int
+    assert type(row["donation_active_threshold_week"]) is int
+    assert row["donation_goal_week"] == 150
+    assert row["donation_active_threshold_week"] == 30
+    hs_cfg = payload["clan_summary"]["health_score_config"]
+    for key in ("meta_doacoes_fator", "meta_doacoes_min", "meta_doacoes_max", "limiar_ativo_doacao_pct"):
+        assert key in hs_cfg
+    assert "meta_doacoes_semanal" not in hs_cfg
+    assert "limiar_ativo_doacao_semanal" not in hs_cfg
+
 
 def test_exportar_dashboard_json_clan_badge_path_quando_existe(tmp_path):
     df_dados = pd.DataFrame(

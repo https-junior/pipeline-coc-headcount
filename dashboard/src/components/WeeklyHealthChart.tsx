@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { WeekMeta } from '../types/dashboard';
-import { formatDecimal, formatPct, formatShortDateBR, formatWeekLabel } from '../utils/format';
+import { formatDecimal, formatInt, formatPct, formatShortDateBR, formatWeekLabel } from '../utils/format';
 
 interface WeeklyHealthChartProps {
   weeks: WeekMeta[];
@@ -287,6 +287,14 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
               <strong>
                 {activeHover.activeMembersWeek}/{activeHover.totalMembersWeek}
               </strong>
+            </div>
+            <div className="chart-tooltip-row">
+              <span>Meta de doações</span>
+              <strong>{formatInt(activeHover.donationGoalWeek)}</strong>
+            </div>
+            <div className="chart-tooltip-row">
+              <span>Limiar ativo</span>
+              <strong>≥ {formatInt(activeHover.donationActiveThresholdWeek)}</strong>
             </div>
             {activeHover.isPartial && (
               <div className="chart-tooltip-note">

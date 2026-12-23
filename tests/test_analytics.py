@@ -331,7 +331,7 @@ def test_reset_mensal_doacoes_e_drop_individual_e_taxa_ptbr():
     assert res.donation_seasons[1]["total_donations"] == 70
     assert res.donation_seasons[1]["is_current"] is True
 
-    # ATIVO_DOACAO considera limiar padrão (50): #AAA ativo em 2026-W49 (60), #BBB inativo (10)
+    # W49: recebidas=50, 2 doadores -> meta=100 (piso), limiar=20: #AAA ativo (60), #BBB inativo (10)
     w49 = res.fato_semanal[res.fato_semanal["SEMANA_ISO"] == "2026-W49"].set_index("TAG")
     assert int(w49.loc["#AAA", "ATIVO_DOACAO"]) == 1
     assert int(w49.loc["#AAA", "ATIVO_GERAL"]) == 1
@@ -418,8 +418,9 @@ def test_health_score_redistribuicao_limites_e_semana_incompleta():
         peso_liga=0.0,
         peso_capital=0.0,
         peso_consistencia=50.0,
-        meta_doacoes_semanal=200,
-        limiar_ativo_doacao_semanal=50,
+        meta_doacoes_min=200,
+        meta_doacoes_max=200,
+        limiar_ativo_doacao_pct=0.25,  # limiar = 50
     )
     res = modelar_dados_analiticos(pd.DataFrame(rows, columns=DADOS_COLUMNS), health_config=cfg)
     dim = res.dim_membros.set_index("TAG")
@@ -480,3 +481,102 @@ def test_modelar_dados_analiticos_respeita_timezone_em_timestamps_api():
     assert war_pt["DATA_FIM"] == "2026-07-18"
     assert cap_pt["EVENTO_ID"] == "CAPITAL_2026-07-17"
 
+
+
+# ---------------------------------------------------------------------------
+# Meta de doações dinâmica e limiar ativo
+# ---------------------------------------------------------------------------
+
+
+def _fato_semana(membros: dict, dias=("2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"), cfg=None):
+    """membros: tag -> (doacoes, recebidas). Primeiro dia zerado; valores finais no último dia."""
+    rows = []
+    for d in dias:
+        for tag, (doa, rec) in membros.items():
+            final = d == dias[-1]
+            rows.append(
+                _dados_row(
+                    tag=tag,
+                    doacoes=doa if final else 0,
+                    recebidas=rec if final else 0,
+                    data_coleta=f"{d} 05:00:00",
+                )
+            )
+    res = modelar_dados_analiticos(pd.DataFrame(rows, columns=DADOS_COLUMNS), health_config=cfg)
+    return res, res.fato_semanal[res.fato_semanal["SEMANA_ISO"] == "2026-W50"].set_index("TAG")
+
+
+def test_meta_doacoes_piso_100():
+    _, w = _fato_semana({"#A": (30, 30), "#B": (30, 30), "#C": (30, 30)})
+    assert set(w["META_DOACOES_SEMANA"]) == {100}
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {20}
+
+
+def test_meta_doacoes_intermediaria_arredondada():
+    membros = {f"#M{i:02d}": (10, 82) for i in range(24)}
+    membros["#M24"] = (10, 93)  # total recebidas = 24*82 + 93 = 2061
+    _, w = _fato_semana(membros)
+    assert set(w["META_DOACOES_SEMANA"]) == {124}  # 1.5 * 2061/25 = 123.66
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {25}
+
+
+def test_meta_doacoes_teto_250():
+    _, w = _fato_semana({"#A": (5, 1000), "#B": (5, 1000)})
+    assert set(w["META_DOACOES_SEMANA"]) == {250}
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {50}
+
+
+def test_meta_doacoes_fallback_sem_doadores_ou_sem_recebidas():
+    _, w = _fato_semana({"#A": (0, 500), "#B": (0, 0)})
+    assert set(w["META_DOACOES_SEMANA"]) == {100}
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {20}
+    _, w = _fato_semana({"#A": (50, 0), "#B": (60, 0)})
+    assert set(w["META_DOACOES_SEMANA"]) == {100}
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {20}
+
+
+def test_meta_doacoes_semana_parcial_aplica_formula_e_preserva_protecao():
+    res, w = _fato_semana(
+        {"#A": (10, 150), "#B": (10, 150), "#C": (0, 0)},
+        dias=("2026-12-08", "2026-12-09"),
+    )
+    assert set(w["META_DOACOES_SEMANA"]) == {225}  # 1.5 * 300/2, sem forçar piso
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {45}
+    dim = res.dim_membros.set_index("TAG")
+    assert int(dim.loc["#C", "SEMANAS_SEGUIDAS_SEM_CONTRIBUIR"]) == 0
+
+
+def test_doadores_ativos_sem_circularidade():
+    # A não doa (fora do denominador); B doa abaixo do limiar (dentro); C acima.
+    _, w = _fato_semana({"#A": (0, 0), "#B": (10, 100), "#C": (200, 200)})
+    assert set(w["META_DOACOES_SEMANA"]) == {225}  # 1.5 * 300/2 (denominador = 2)
+    assert set(w["LIMIAR_ATIVO_DOACAO_SEMANA"]) == {45}
+    assert int(w.loc["#A", "ATIVO_DOACAO"]) == 0
+    assert int(w.loc["#B", "ATIVO_DOACAO"]) == 0
+    assert int(w.loc["#C", "ATIVO_DOACAO"]) == 1
+
+
+def test_nota_pilar_doacoes_e_transicao_do_limiar():
+    cfg = HealthScoreConfig(
+        peso_doacoes=100.0,
+        peso_guerra=0.0,
+        peso_liga=0.0,
+        peso_capital=0.0,
+        peso_consistencia=0.0,
+    )
+    _, w = _fato_semana({"#A": (19, 0), "#B": (20, 0), "#C": (300, 0)}, cfg=cfg)
+    assert set(w["META_DOACOES_SEMANA"]) == {100}
+    assert int(w.loc["#A", "ATIVO_DOACAO"]) == 0
+    assert int(w.loc["#B", "ATIVO_DOACAO"]) == 1
+    assert int(w.loc["#A", "ATIVO_GERAL"]) == 0
+    assert int(w.loc["#B", "ATIVO_GERAL"]) == 1
+    assert float(w.loc["#A", "HEALTH_SCORE_SEMANAL"]) == 19.0
+    assert float(w.loc["#B", "HEALTH_SCORE_SEMANAL"]) == 20.0
+    assert float(w.loc["#C", "HEALTH_SCORE_SEMANAL"]) == 100.0
+
+
+def test_dataset_vazio_preserva_colunas_meta_e_limiar():
+    res = modelar_dados_analiticos(pd.DataFrame(columns=DADOS_COLUMNS))
+    for col in ("META_DOACOES_SEMANA", "LIMIAR_ATIVO_DOACAO_SEMANA"):
+        assert col in res.fato_semanal.columns
+        assert pd.api.types.is_integer_dtype(res.fato_semanal[col])

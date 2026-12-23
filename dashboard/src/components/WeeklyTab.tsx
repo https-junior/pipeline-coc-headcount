@@ -263,6 +263,16 @@ export function WeeklyTab({
             <span>
               Doações: <strong>{formatInt(stats.totalDon)}</strong>
             </span>
+            {activeWeekMeta && (
+              <>
+                <span>
+                  Meta doações: <strong>{formatInt(activeWeekMeta.donationGoalWeek)}</strong>
+                </span>
+                <span>
+                  Limiar ativo: <strong>≥ {formatInt(activeWeekMeta.donationActiveThresholdWeek)}</strong>
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -488,6 +498,9 @@ export function WeeklyTab({
 
         {activeWeekMeta && (
           <div className="scope-note">
+            Meta de doações da semana: <strong>{formatInt(activeWeekMeta.donationGoalWeek)}</strong>{' '}
+            (membro ativo em doação com ≥{' '}
+            <strong>{formatInt(activeWeekMeta.donationActiveThresholdWeek)}</strong>).{' '}
             Exibindo <strong>{stats.total}</strong> linha(s) para <strong>{formatWeekLabel(activeWeekMeta.weekIso)}</strong>.
             Total geral da semana (todos os presentes, incluindo saídas recentes):{' '}
             <strong>

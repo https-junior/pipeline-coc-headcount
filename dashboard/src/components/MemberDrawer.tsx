@@ -151,7 +151,7 @@ export function MemberDrawer({ profile, weekMetas, onClose }: MemberDrawerProps)
                 {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
               </button>
               <span className={`badge ${member.status === 'ATIVO' ? 'badge-emerald' : 'badge-neutral'}`}>
-                {member.status}
+                {member.status === 'ATIVO' ? 'No clã' : 'Ex-membro'}
               </span>
               <span className="badge badge-steel">{formatRoleShort(member.role)}</span>
               <span

@@ -131,8 +131,8 @@ export function OverviewTab({
           }
           sub={
             isFilteredFromDefault
-              ? `Média geral dos ativos do clã: ${formatDecimal(summary.avg_health_score_active)}`
-              : `${summary.active_members_count} membros ativos avaliados`
+              ? `Média geral dos membros no clã: ${formatDecimal(summary.avg_health_score_active)}`
+              : `${summary.active_members_count} membros no clã avaliados`
           }
           onInfoClick={onOpenFormula}
           infoLabel="Abrir fórmula do Clan Health Score"
@@ -146,7 +146,7 @@ export function OverviewTab({
           icon={<Users size={14} />}
           sub={
             <>
-              <span className="mono">{summary.inactive_members_count}</span> inativos históricos •{' '}
+              <span className="mono">{summary.inactive_members_count}</span> ex-membros •{' '}
               <span className="mono">{summary.total_members_historical}</span> total
             </>
           }

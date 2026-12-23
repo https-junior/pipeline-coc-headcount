@@ -459,7 +459,7 @@ export function EventsTab({
                                   {formatRoleShort(row.role)}
                                   {row.status === 'INATIVO' && (
                                     <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
-                                      Inativo
+                                      Ex-membro
                                     </span>
                                   )}
                                 </span>
@@ -589,7 +589,7 @@ export function EventsTab({
                               <span>{formatRoleShort(row.role)}</span>
                               {row.status === 'INATIVO' && (
                                 <span className="badge badge-neutral" style={{ padding: '1px 6px', fontSize: '0.66rem' }}>
-                                  Inativo
+                                  Ex-membro
                                 </span>
                               )}
                             </div>

@@ -228,7 +228,7 @@ export function HeatmapTab({
     ].filter(Boolean);
     const pillarText = pillars.length > 0 ? pillars.join(', ') : 'Sem contribuição';
     const partialText = w.isPartial ? ` • Semana parcial (${w.daysCollected}d)` : '';
-    return `${memberName} — ${formatWeekLabel(w.weekIso)} (${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)})${partialText}\nHealth Score: ${formatDecimal(r.health_score)} | Status: ${r.active_overall === 1 ? 'Ativo' : 'Inativo'}\nPilares: ${pillarText} | Doações: ${formatInt(r.donations)} | Dias: ${r.days_present}`;
+    return `${memberName} — ${formatWeekLabel(w.weekIso)} (${formatShortDateBR(w.weekStart)}–${formatShortDateBR(w.weekEnd)})${partialText}\nHealth Score: ${formatDecimal(r.health_score)} | Status: ${r.active_overall === 1 ? 'Ativo' : 'Inativo'}\nPilares: ${pillarText} | Doações: ${formatInt(r.donations)}/${formatInt(r.donation_goal_week)} (ativo ≥ ${formatInt(r.donation_active_threshold_week)}) | Dias: ${r.days_present}`;
   }
 
   return (

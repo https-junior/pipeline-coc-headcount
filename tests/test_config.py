@@ -12,6 +12,7 @@ import src.config as config_mod
 from src.config import (
     DEFAULT_TIMEZONE,
     DEFAULT_TIMEZONE_NAME,
+    HealthScoreConfig,
     PipelineConfig,
     load_config,
     resolver_timezone,
@@ -140,3 +141,40 @@ def test_resolver_timezone_tipos_e_erros():
 
     with pytest.raises(ValueError, match="Fuso horário inválido"):
         resolver_timezone(123)  # type: ignore[arg-type]
+
+
+_BASE_ENV = {"DATABASE_URL": "postgresql://u:p@host/db", "CLAN_TAG": "#ABC123"}
+
+
+def test_health_score_config_defaults_e_overrides_por_env():
+    cfg = load_config(_BASE_ENV).health_score
+    assert cfg.meta_doacoes_fator == 1.5
+    assert cfg.meta_doacoes_min == 100
+    assert cfg.meta_doacoes_max == 250
+    assert cfg.limiar_ativo_doacao_pct == 0.20
+
+    env = {
+        **_BASE_ENV,
+        "META_DOACOES_FATOR": "2.0",
+        "META_DOACOES_MIN": "80",
+        "META_DOACOES_MAX": "300",
+        "LIMIAR_ATIVO_DOACAO_PCT": "0.25",
+    }
+    cfg = load_config(env).health_score
+    assert (cfg.meta_doacoes_fator, cfg.meta_doacoes_min, cfg.meta_doacoes_max) == (2.0, 80, 300)
+    assert cfg.limiar_ativo_doacao_pct == 0.25
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"meta_doacoes_min": 300, "meta_doacoes_max": 250},
+        {"meta_doacoes_min": -1},
+        {"meta_doacoes_fator": -0.1},
+        {"limiar_ativo_doacao_pct": 1.5},
+        {"limiar_ativo_doacao_pct": -0.1},
+    ],
+)
+def test_health_score_config_rejeita_parametros_invalidos(kwargs):
+    with pytest.raises(ValueError):
+        HealthScoreConfig(**kwargs)

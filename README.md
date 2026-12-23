@@ -143,19 +143,28 @@ Todos os pesos, metas e limiares são configuráveis via `HealthScoreConfig` (e 
 
 | Pilar | Peso padrão | Variável opcional | Aplicabilidade | Sub-score (0–100) |
 | --- | :---: | --- | --- | --- |
-| Doações | `20` | `PESO_DOACOES` | Sempre | $\min\left(100,\; \frac{\text{doações}}{\text{meta semanal}} \times 100\right)$ |
+| Doações | `20` | `PESO_DOACOES` | Sempre | $\min\left(100,\; \frac{\text{doações}}{\text{meta da semana}} \times 100\right)$ |
 | Guerra Regular | `25` | `PESO_GUERRA` | `guerra_ataques_possiveis > 0` | $0{,}70 \cdot \min\left(100,\; \frac{\text{ataques}}{\text{possíveis}} \times 100\right) + 0{,}30 \cdot \min\left(100,\; \frac{\text{estrelas}}{\text{possíveis} \times 3} \times 100\right)$ |
 | Liga (CWL) | `25` | `PESO_LIGA` | `liga_ataques_possiveis > 0` | $0{,}70 \cdot \min\left(100,\; \frac{\text{ataques}}{\text{possíveis}} \times 100\right) + 0{,}30 \cdot \min\left(100,\; \frac{\text{estrelas}}{\text{possíveis} \times 3} \times 100\right)$ |
 | Capital | `20` | `PESO_CAPITAL` | `capital_ataques_possiveis > 0` | $0{,}80 \cdot \min\left(100,\; \frac{\text{ataques}}{\text{possíveis}} \times 100\right) + 0{,}20 \cdot \min\left(100,\; \frac{\text{ouro}}{\text{meta de ouro}} \times 100\right)$ |
 | Consistência | `10` | `PESO_CONSISTENCIA` | Sempre | `%` de semanas ativas nas últimas até 4 semanas presentes |
 
 **Metas e limiares padrão:**
-- `LIMIAR_ATIVO_DOACAO_SEMANAL = 50` (define `ativo_doacao = 1`, que compõe `ativo_geral`).
-- `META_DOACOES_SEMANAL = 250`.
+- `META_DOACOES_FATOR = 1.5`, `META_DOACOES_MIN = 100`, `META_DOACOES_MAX = 250`: meta dinâmica de doações por `semana_iso` (ver abaixo).
+- `LIMIAR_ATIVO_DOACAO_PCT = 0.20`: limiar ativo = 20% da meta da semana (20–50/sem nos defaults); define `ativo_doacao = 1` (quando `doações ≥ limiar`), que compõe `ativo_geral`.
 - `META_ATAQUES_CAPITAL = 6`.
 - `META_OURO_CAPITAL = 12000`.
 - `JANELAS_CONSISTENCIA_SEMANAS = 4`.
 - `MIN_DIAS_SEMANA_CONSOLIDADA = 4`.
+
+**Meta de doações dinâmica (por semana ISO):**
+
+$$\text{meta} = \text{round}\left(\text{clamp}\left(\text{fator} \cdot \frac{\text{total recebidas}}{\text{doadores ativos}},\; \text{min},\; \text{max}\right)\right)$$
+
+- `total recebidas`: soma de `doacoes_recebidas_semana` dos membros presentes na semana; `doadores ativos`: membros com `doacoes_semana > 0` (não depende de `ativo_doacao`, evitando circularidade).
+- Fallback: se não houver doadores ativos ou `total recebidas <= 0`, a meta é `META_DOACOES_MIN`.
+- Semanas parciais também usam a fórmula (com clamp); a proteção do `health_score_atual` e de `semanas_seguidas_sem_contribuir` permanece.
+- `limiar_ativo_doacao_semana = round(meta × LIMIAR_ATIVO_DOACAO_PCT)`.
 
 **Redistribuição proporcional:** quando um pilar não é aplicável (ex.: semana sem CWL, jogador não escalado em guerra ou guerra em `preparation`), o peso daquele pilar sai do denominador:
 
@@ -181,6 +190,8 @@ $$\text{Health Score Semanal} = \text{round}\left(\frac{\sum_{p \in \text{aplic�
 - `aproveitamento_*_pct`: `min(100, realizados / possíveis * 100)` quando elegível; `NULL` no PostgreSQL (`null` no JSON) quando não aplicável.
 - `ativo_guerra`, `ativo_liga`, `ativo_capital`, `ativo_doacao`: indicadores binários semanais (`0`/`1`).
 - `ativo_geral`: `1` se qualquer um dos 4 pilares acima for `1`.
+- `meta_doacoes_semana`: meta de doações dinâmica da semana (inteiro, `100–250` por padrão).
+- `limiar_ativo_doacao_semana`: doações mínimas na semana para `ativo_doacao = 1` (20% da meta).
 - `health_score_semanal`: nota da semana (0–100).
 
 ### `gold.fato_eventos`

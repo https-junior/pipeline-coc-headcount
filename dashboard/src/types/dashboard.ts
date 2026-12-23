@@ -4,8 +4,10 @@ export interface HealthScoreConfig {
   peso_liga: number;
   peso_capital: number;
   peso_consistencia: number;
-  limiar_ativo_doacao_semanal: number;
-  meta_doacoes_semanal: number;
+  meta_doacoes_fator: number;
+  meta_doacoes_min: number;
+  meta_doacoes_max: number;
+  limiar_ativo_doacao_pct: number;
   meta_ataques_capital: number;
   meta_ouro_capital: number;
   janelas_consistencia_semanas: number;
@@ -90,6 +92,8 @@ export interface WeeklyRecord {
   days_present: number;
   donations: number;
   donations_received: number;
+  donation_goal_week: number;
+  donation_active_threshold_week: number;
   wars_rostered: number;
   war_attacks: number;
   war_attacks_possible: number;
@@ -208,6 +212,8 @@ export interface WeekMeta {
   activeMembersWeekPct: number;
   avgHealthScoreWeek: number;
   totalMembersWeek: number;
+  donationGoalWeek: number;
+  donationActiveThresholdWeek: number;
 }
 
 export interface GlobalFilters {

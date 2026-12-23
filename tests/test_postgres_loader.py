@@ -404,6 +404,17 @@ def test_mapeamento_colunas_1a1_e_migration_sql_completa():
     assert "pontos_jogos_cla INTEGER," in sql_text
 
 
+def test_migration_002_meta_doacoes_dinamica():
+    sql_path = DEFAULT_MIGRATIONS_DIR / "002_dynamic_donation_goal.sql"
+    assert sql_path.is_file()
+    sql_text = sql_path.read_text(encoding="utf-8")
+    assert "ALTER TABLE gold.fato_semanal" in sql_text
+    assert "meta_doacoes_semana" in sql_text
+    assert "limiar_ativo_doacao_semana" in sql_text
+    assert FATO_SEMANAL_TO_SQL["META_DOACOES_SEMANA"] == "meta_doacoes_semana"
+    assert FATO_SEMANAL_TO_SQL["LIMIAR_ATIVO_DOACAO_SEMANA"] == "limiar_ativo_doacao_semana"
+
+
 def test_aplicar_migrations_ordem_idempotencia_e_rollback(tmp_path: Path):
     (tmp_path / "002_second.sql").write_text("CREATE TABLE t2 (id INT);", encoding="utf-8")
     (tmp_path / "001_first.sql").write_text("CREATE TABLE t1 (id INT);", encoding="utf-8")

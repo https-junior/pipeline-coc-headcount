@@ -213,6 +213,8 @@ FATO_SEMANAL_COLUMNS: list[str] = [
     "ATIVO_CAPITAL",
     "ATIVO_DOACAO",
     "ATIVO_GERAL",
+    "META_DOACOES_SEMANA",
+    "LIMIAR_ATIVO_DOACAO_SEMANA",
     "HEALTH_SCORE_SEMANAL",
 ]
 
@@ -246,6 +248,8 @@ FATO_SEMANAL_COLUMN_TYPES: dict[str, str] = {
     "ATIVO_CAPITAL": "int",
     "ATIVO_DOACAO": "int",
     "ATIVO_GERAL": "int",
+    "META_DOACOES_SEMANA": "int",
+    "LIMIAR_ATIVO_DOACAO_SEMANA": "int",
     "HEALTH_SCORE_SEMANAL": "float",
 }
 
@@ -393,12 +397,24 @@ class HealthScoreConfig:
     peso_liga: float = 25.0
     peso_capital: float = 20.0
     peso_consistencia: float = 10.0
-    limiar_ativo_doacao_semanal: int = 50
-    meta_doacoes_semanal: int = 250
+    meta_doacoes_fator: float = 1.5
+    meta_doacoes_min: int = 100
+    meta_doacoes_max: int = 250
+    limiar_ativo_doacao_pct: float = 0.20
     meta_ataques_capital: int = 6
     meta_ouro_capital: int = 12000
     janelas_consistencia_semanas: int = 4
     min_dias_semana_consolidada: int = 4
+
+    def __post_init__(self) -> None:
+        if self.meta_doacoes_min < 0:
+            raise ValueError("meta_doacoes_min deve ser >= 0.")
+        if self.meta_doacoes_max < self.meta_doacoes_min:
+            raise ValueError("meta_doacoes_max deve ser >= meta_doacoes_min.")
+        if self.meta_doacoes_fator < 0:
+            raise ValueError("meta_doacoes_fator deve ser >= 0.")
+        if not 0.0 <= self.limiar_ativo_doacao_pct <= 1.0:
+            raise ValueError("limiar_ativo_doacao_pct deve estar entre 0.0 e 1.0.")
 
 
 @dataclass(frozen=True)
@@ -467,8 +483,10 @@ def load_config(environ: Mapping[str, str] | None = None) -> PipelineConfig:
         peso_liga=float(env.get("PESO_LIGA") or 25.0),
         peso_capital=float(env.get("PESO_CAPITAL") or 20.0),
         peso_consistencia=float(env.get("PESO_CONSISTENCIA") or 10.0),
-        limiar_ativo_doacao_semanal=int(env.get("LIMIAR_ATIVO_DOACAO_SEMANAL") or 50),
-        meta_doacoes_semanal=int(env.get("META_DOACOES_SEMANAL") or 250),
+        meta_doacoes_fator=float(env.get("META_DOACOES_FATOR") or 1.5),
+        meta_doacoes_min=int(env.get("META_DOACOES_MIN") or 100),
+        meta_doacoes_max=int(env.get("META_DOACOES_MAX") or 250),
+        limiar_ativo_doacao_pct=float(env.get("LIMIAR_ATIVO_DOACAO_PCT") or 0.20),
         meta_ataques_capital=int(env.get("META_ATAQUES_CAPITAL") or 6),
         meta_ouro_capital=int(env.get("META_OURO_CAPITAL") or 12000),
         janelas_consistencia_semanas=int(env.get("JANELAS_CONSISTENCIA_SEMANAS") or 4),

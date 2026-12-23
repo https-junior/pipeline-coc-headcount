@@ -156,6 +156,8 @@ FATO_SEMANAL_TO_SQL: dict[str, str] = {
     "ATIVO_CAPITAL": "ativo_capital",
     "ATIVO_DOACAO": "ativo_doacao",
     "ATIVO_GERAL": "ativo_geral",
+    "META_DOACOES_SEMANA": "meta_doacoes_semana",
+    "LIMIAR_ATIVO_DOACAO_SEMANA": "limiar_ativo_doacao_semana",
     "HEALTH_SCORE_SEMANAL": "health_score_semanal",
 }
 

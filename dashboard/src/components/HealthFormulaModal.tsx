@@ -1,15 +1,16 @@
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
-import type { HealthScoreConfig } from '../types/dashboard';
-import { formatInt } from '../utils/format';
+import type { HealthScoreConfig, WeekMeta } from '../types/dashboard';
+import { formatInt, formatPct, formatWeekLabel } from '../utils/format';
 
 interface HealthFormulaModalProps {
   open: boolean;
   config: HealthScoreConfig;
+  latestWeekMeta?: WeekMeta | null;
   onClose: () => void;
 }
 
-export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModalProps) {
+export function HealthFormulaModal({ open, config, latestWeekMeta, onClose }: HealthFormulaModalProps) {
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -21,12 +22,16 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
 
   if (!open) return null;
 
+  const limiarMin = Math.round(config.meta_doacoes_min * config.limiar_ativo_doacao_pct);
+  const limiarMax = Math.round(config.meta_doacoes_max * config.limiar_ativo_doacao_pct);
+  const fatorTxt = String(config.meta_doacoes_fator).replace('.', ',');
+
   const pillars = [
     {
       name: 'Doações',
       weight: config.peso_doacoes,
       when: 'Sempre aplicável',
-      formula: `até 100 pontos: (doações na semana ÷ ${formatInt(config.meta_doacoes_semanal)}) × 100`,
+      formula: `até 100 pontos: (doações na semana ÷ meta da semana) × 100. Meta da semana = clamp(${fatorTxt} × recebidas da semana ÷ doadores ativos, ${formatInt(config.meta_doacoes_min)}, ${formatInt(config.meta_doacoes_max)}) (doadores ativos = membros com doações > 0; fallback = ${formatInt(config.meta_doacoes_min)} quando não há doadores ou recebidas)`,
     },
     {
       name: 'Guerra Regular',
@@ -152,12 +157,26 @@ export function HealthFormulaModal({ open, config, onClose }: HealthFormulaModal
             <div className="config-item">
               <div className="config-item-label">Limiar Ativo Doação</div>
               <div className="config-item-val">
-                ≥ {formatInt(config.limiar_ativo_doacao_semanal)} / sem
+                {formatPct(config.limiar_ativo_doacao_pct * 100, 0)} da meta ({formatInt(limiarMin)}–
+                {formatInt(limiarMax)} / sem)
+                {latestWeekMeta && (
+                  <div style={{ fontSize: '0.72rem' }}>
+                    {formatWeekLabel(latestWeekMeta.weekIso)}: ≥{' '}
+                    {formatInt(latestWeekMeta.donationActiveThresholdWeek)}
+                  </div>
+                )}
               </div>
             </div>
             <div className="config-item">
               <div className="config-item-label">Meta Doações Semanal</div>
-              <div className="config-item-val">{formatInt(config.meta_doacoes_semanal)}</div>
+              <div className="config-item-val">
+                {formatInt(config.meta_doacoes_min)}–{formatInt(config.meta_doacoes_max)} ({fatorTxt}×)
+                {latestWeekMeta && (
+                  <div style={{ fontSize: '0.72rem' }}>
+                    {formatWeekLabel(latestWeekMeta.weekIso)}: {formatInt(latestWeekMeta.donationGoalWeek)}
+                  </div>
+                )}
+              </div>
             </div>
             <div className="config-item">
               <div className="config-item-label">Meta Ataques Capital</div>

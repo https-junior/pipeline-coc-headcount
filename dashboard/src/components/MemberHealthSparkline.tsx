@@ -109,7 +109,9 @@ export function MemberHealthSparkline({ history, weekMetas }: MemberHealthSparkl
         </span>
         <span className="mono">
           Health Score <strong className="text-gold">{formatDecimal(active.health_score)}</strong> • Doa{' '}
-          <strong>{formatInt(active.donations)}</strong> • Guerra{' '}
+          <strong>
+            {formatInt(active.donations)}/{formatInt(active.donation_goal_week)}
+          </strong> • Guerra{' '}
           <strong>
             {active.war_attacks}/{active.war_attacks_possible}
           </strong>

@@ -91,6 +91,11 @@ export function App() {
     return weekMetas[weekMetas.length - 1]?.weekIso ?? '';
   }, [data, weekMetas]);
 
+  const latestConsolidatedWeekMeta = useMemo(
+    () => weekMetas.find((w) => w.weekIso === defaultWeekIso) ?? null,
+    [weekMetas, defaultWeekIso],
+  );
+
   const partialWeeksCount = useMemo(
     () => weekMetas.filter((w) => w.isPartial).length,
     [weekMetas],
@@ -291,6 +296,7 @@ export function App() {
       <HealthFormulaModal
         open={formulaOpen}
         config={cs.health_score_config}
+        latestWeekMeta={latestConsolidatedWeekMeta}
         onClose={() => setFormulaOpen(false)}
       />
     </div>

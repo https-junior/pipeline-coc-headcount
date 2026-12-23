@@ -1171,6 +1171,21 @@ def _reconstruir_jogos_cla(
     return event_rows
 
 
+def _calcular_meta_doacoes_semana(
+    total_recebidas: int, doadores_ativos: int, cfg: HealthScoreConfig
+) -> int:
+    """Meta dinâmica de doações: fator * média recebida por doador, com clamp [min, max]."""
+    if doadores_ativos <= 0 or total_recebidas <= 0:
+        return int(cfg.meta_doacoes_min)
+    meta_bruta = cfg.meta_doacoes_fator * (total_recebidas / doadores_ativos)
+    return int(round(max(cfg.meta_doacoes_min, min(cfg.meta_doacoes_max, meta_bruta))))
+
+
+def _calcular_limiar_ativo_doacao_semana(meta_semana: int, cfg: HealthScoreConfig) -> int:
+    """Limiar de doação ativa da semana: percentual da meta semanal."""
+    return int(round(meta_semana * cfg.limiar_ativo_doacao_pct))
+
+
 def _calcular_health_score_semanal(
     *,
     doacoes: int,
@@ -1184,6 +1199,7 @@ def _calcular_health_score_semanal(
     cap_poss: int,
     cap_ouro: int,
     score_consistencia: float,
+    meta_doacoes_semana: int,
     cfg: HealthScoreConfig,
 ) -> float:
     """Calcula Health Score (0-100) com redistribuição proporcional para pilares não aplicáveis."""
@@ -1191,8 +1207,8 @@ def _calcular_health_score_semanal(
 
     if cfg.peso_doacoes > 0:
         score_don = (
-            min(100.0, (doacoes / cfg.meta_doacoes_semanal) * 100.0)
-            if cfg.meta_doacoes_semanal > 0
+            min(100.0, (doacoes / meta_doacoes_semana) * 100.0)
+            if meta_doacoes_semana > 0
             else (100.0 if doacoes > 0 else 0.0)
         )
         pilares.append((cfg.peso_doacoes, _clamp_score(score_don)))
@@ -1324,6 +1340,8 @@ def modelar_dados_analiticos(
                 "ATIVO_CAPITAL",
                 "ATIVO_DOACAO",
                 "ATIVO_GERAL",
+                "META_DOACOES_SEMANA",
+                "LIMIAR_ATIVO_DOACAO_SEMANA",
             ),
             nullable_float_cols=(
                 "APROVEITAMENTO_GUERRA_PCT",
@@ -1457,6 +1475,26 @@ def modelar_dados_analiticos(
             fim = inicio + timedelta(days=6)
             week_bounds[sem_iso] = (inicio.isoformat(), fim.isoformat())
 
+    # 2.1 Meta dinâmica de doações e limiar ativo por semana
+    total_recebidas_por_semana: dict[str, int] = defaultdict(int)
+    doadores_ativos_por_semana: dict[str, int] = defaultdict(int)
+    for (sem_iso_k, _tag_k), w in weekly_don.items():
+        total_recebidas_por_semana[sem_iso_k] += w["recebidas"]
+        if w["doacoes"] > 0:
+            doadores_ativos_por_semana[sem_iso_k] += 1
+    meta_doacoes_por_semana: dict[str, int] = {}
+    limiar_ativo_doacao_por_semana: dict[str, int] = {}
+    for sem_iso_k in {k[0] for k in chaves_semanais}:
+        meta_k = _calcular_meta_doacoes_semana(
+            total_recebidas_por_semana.get(sem_iso_k, 0),
+            doadores_ativos_por_semana.get(sem_iso_k, 0),
+            cfg,
+        )
+        meta_doacoes_por_semana[sem_iso_k] = meta_k
+        limiar_ativo_doacao_por_semana[sem_iso_k] = _calcular_limiar_ativo_doacao_semana(
+            meta_k, cfg
+        )
+
     # 3. Montar FATO_SEMANAL base e calcular consistência + Health Score por membro
     semanal_por_tag: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for sem_iso, tag in chaves_semanais:
@@ -1487,7 +1525,11 @@ def modelar_dados_analiticos(
         ativo_guerra = 1 if war_atk > 0 else 0
         ativo_liga = 1 if liga_atk > 0 else 0
         ativo_capital = 1 if cap_atk > 0 else 0
-        ativo_doacao = 1 if don_sem >= cfg.limiar_ativo_doacao_semanal else 0
+        limiar_sem = limiar_ativo_doacao_por_semana[sem_iso]
+        if limiar_sem > 0:
+            ativo_doacao = 1 if don_sem >= limiar_sem else 0
+        else:
+            ativo_doacao = 1 if don_sem > 0 else 0
         ativo_geral = 1 if (ativo_guerra or ativo_liga or ativo_capital or ativo_doacao) else 0
 
         semanal_por_tag[tag].append(
@@ -1521,6 +1563,8 @@ def modelar_dados_analiticos(
                 "ATIVO_CAPITAL": ativo_capital,
                 "ATIVO_DOACAO": ativo_doacao,
                 "ATIVO_GERAL": ativo_geral,
+                "META_DOACOES_SEMANA": meta_doacoes_por_semana[sem_iso],
+                "LIMIAR_ATIVO_DOACAO_SEMANA": limiar_sem,
                 "HEALTH_SCORE_SEMANAL": 0.0,
             }
         )
@@ -1544,6 +1588,7 @@ def modelar_dados_analiticos(
                 cap_poss=row["CAPITAL_ATAQUES_POSSIVEIS"],
                 cap_ouro=row["OURO_CAPITAL"],
                 score_consistencia=score_cons,
+                meta_doacoes_semana=row["META_DOACOES_SEMANA"],
                 cfg=cfg,
             )
             fato_semanal_rows.append(row)
@@ -1804,6 +1849,8 @@ def modelar_dados_analiticos(
             "ATIVO_CAPITAL",
             "ATIVO_DOACAO",
             "ATIVO_GERAL",
+            "META_DOACOES_SEMANA",
+            "LIMIAR_ATIVO_DOACAO_SEMANA",
         ),
         nullable_float_cols=(
             "APROVEITAMENTO_GUERRA_PCT",

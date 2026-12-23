@@ -1,6 +1,23 @@
+<div align="center">
+
+<img src="docs/assets/readme-banner.png" alt="Pipeline CoC HeadCount — Clash of Clans Analytics" width="100%" />
+
+<br />
+
+<img src="docs/data/clan-badge.png" alt="Brasão oficial do clã" width="64" />
+
 # Pipeline CoC HeadCount
 
-Pipeline diário de coleta, enriquecimento, deduplicação analítica, cálculo de **Clan Health Score (0–100)** e exportação JSON para acompanhamento de clãs no Clash of Clans.
+**Pipeline diário de engenharia de dados, deduplicação analítica, cálculo de Clan Health Score (0–100) e dashboard web público para acompanhamento de clãs no Clash of Clans.**
+
+[![Dashboard ao Vivo](https://img.shields.io/badge/Dashboard-Ao%20Vivo-E5B54F?style=for-the-badge&logo=githubpages&logoColor=0B0F17)](https://https-junior.github.io/pipeline-coc-headcount/)
+[![Testes Unitários](https://github.com/https-junior/pipeline-coc-headcount/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/https-junior/pipeline-coc-headcount/actions/workflows/tests.yml)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![PostgreSQL Neon](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![React 19 + Vite](https://img.shields.io/badge/React%2019-Vite%20+%20TS-61DAFB?style=flat-square&logo=react&logoColor=0B0F17)
+![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222222?style=flat-square&logo=github&logoColor=white)
+
+</div>
 
 > **Versão legada (Google Sheets):** A versão anterior do pipeline baseada em Google Sheets está preservada na tag `v1-sheets` (e na branch `legacy/sheets`).
 
@@ -8,20 +25,23 @@ Pipeline diário de coleta, enriquecimento, deduplicação analítica, cálculo 
 
 ## Guia Rápido de Fork / Reuso (Outro Clã)
 
-Este repositório é plug-and-play para qualquer clã do Clash of Clans utilizando **PostgreSQL Serverless (Neon)**. Não é necessário criar schemas ou tabelas manualmente: **as migrations em `sql/migrations/` criam automaticamente toda a estrutura Medallion (`bronze`, `silver`, `gold`), chaves, FKs e índices** na primeira execução.
+Este repositório é *plug-and-play* para qualquer clã do Clash of Clans utilizando **PostgreSQL Serverless (Neon)**. Não é necessário criar schemas ou tabelas manualmente: **as migrations em `sql/migrations/` criam automaticamente toda a estrutura Medallion (`bronze`, `silver`, `gold`), chaves, FKs e índices** na primeira execução.
 
 1. **Faça um fork** deste repositório no GitHub.
-2. **Crie um projeto gratuito no [Neon](https://neon.tech)** e copie a string de conexão pooled (`DATABASE_URL`, normalmente com `?sslmode=require`).
+2. **Crie um projeto gratuito no [Neon](https://neon.tech)** e copie a string de conexão *pooled* (`DATABASE_URL`, normalmente com `?sslmode=require`).
 3. **Configure os 3 Secrets obrigatórios** em `Settings → Secrets and variables → Actions → Secrets`:
    - `DATABASE_URL`: string de conexão PostgreSQL do Neon (use a URL do pooler; o pipeline força `prepare_threshold=None` para compatibilidade com PgBouncer).
    - `SUPERCELL_EMAIL`: e-mail da conta no portal de desenvolvedores da Supercell.
    - `SUPERCELL_PASSWORD`: senha da conta no portal de desenvolvedores da Supercell.
 4. **Configure a Variable obrigatória (e 1 opcional)** em `Settings → Secrets and variables → Actions → Variables` (ou no `.env` / ambiente local):
    - `CLAN_TAG` *(obrigatória)*: tag do clã (ex.: `#ABC12345`).
-   - `TIMEZONE` *(opcional, padrão `America/Sao_Paulo`)*: fuso horário IANA usado em `DATA_COLETA`, `DATA_TRATADA`, normalização de timestamps da API e `generated_at` (ex.: `UTC`, `Europe/Lisbon`, `America/New_York`).
+   - `TIMEZONE` *(opcional, padrão `America/Sao_Paulo`)*: fuso horário IANA usado em `data_coleta`, `data_tratada`, normalização de timestamps da API e `generated_at` (ex.: `UTC`, `Europe/Lisbon`, `America/New_York`).
    > Sem `DATABASE_URL` ou `CLAN_TAG`, `load_config()` interrompe a execução com erro explícito (não há fallbacks hardcoded). A `DATABASE_URL` nunca é exibida em `repr(PipelineConfig)`, logs ou `bronze.etl_runs.error_message`.
-5. **Ative o GitHub Pages** em `Settings → Pages → Build and deployment → Source: GitHub Actions`.
-6. **Dispare a primeira execução** em `Actions → Pipeline Diario CoC → Run workflow`. Na primeira execução, as migrations são aplicadas automaticamente e o banco é inicializado com `bronze`, `silver`, `gold` e auditoria em `bronze.etl_runs`.
+5. **Habilite permissão de escrita para workflows** em `Settings → Actions → General → Workflow permissions` selecionando **`Read and write permissions`**, permitindo que o pipeline commite automaticamente `docs/data/dashboard.json` e `docs/data/clan-badge.png`.
+6. **Ative o GitHub Pages** em `Settings → Pages → Build and deployment → Source: GitHub Actions`.
+7. **Dispare a primeira execução** em `Actions → Pipeline Diario CoC → Run workflow` (com `only_model` desmarcado). Na primeira execução, as migrations são aplicadas automaticamente, o banco é inicializado e o brasão oficial do clã é baixado.
+
+Após o setup inicial, o workflow `.github/workflows/automacao.yml` roda automaticamente **todos os dias às `14:17 BRT` (`17:17 UTC`)**.
 
 ---
 
@@ -31,13 +51,15 @@ Este repositório é plug-and-play para qualquer clã do Clash of Clans utilizan
 flowchart LR
     API["API Clash of Clans"] --> AUTH["coc_auth.py / coc_client.py"]
     AUTH --> TR["transformer.py"]
+    AUTH --> BADGE["docs/data/clan-badge.png"]
     TR --> BRONZE["PostgreSQL Neon (bronze): raw_member_daily, raw_member_snapshot, raw_clan_meta, etl_runs"]
     BRONZE --> SILVER["PostgreSQL Neon (silver): VIEW member_daily_unified"]
     BRONZE --> AN["analytics.py (Backfill, Deduplicação, Health Score)"]
     AN --> GOLD["PostgreSQL Neon (gold): dim_membros, fato_semanal, fato_eventos, resumo_cla"]
     AN --> EXP["dashboard_export.py"]
     EXP --> JSON["docs/data/dashboard.json"]
-    JSON --> WEB["dashboard/ (Vite + React + TS)"]
+    BADGE --> WEB["dashboard/ (Vite + React + TS)"]
+    JSON --> WEB
     WEB --> PAGES["GitHub Pages (Dashboard Público)"]
 ```
 
@@ -46,14 +68,14 @@ flowchart LR
 | Módulo | Responsabilidade |
 | --- | --- |
 | `src/config.py` | Constantes, esquemas canônicos (`*_COLUMNS` / `*_COLUMN_TYPES`), `HealthScoreConfig`, `PipelineConfig` (com `database_url` obrigatório e redação em `repr`) e `load_config()`. |
-| `src/http_client.py` | Criação de `requests.Session` com retry/backoff e timeout padrão. |
+| `src/http_client.py` | Criação de `requests.Session` com retry/backoff exponencial e timeout padrão. |
 | `src/coc_auth.py` | Geração e revogação garantida de chave temporária no portal da Supercell. |
-| `src/coc_client.py` | Cliente HTTP da API oficial do Clash of Clans (clã, guerra atual, liga/CWL, raids da capital e perfis individuais). |
+| `src/coc_client.py` | Cliente HTTP da API oficial do Clash of Clans (clã, guerra atual, liga/CWL, raids da capital e perfis individuais) + download resiliente do brasão oficial em sessão HTTP limpa (sem token `Bearer`) para `docs/data/clan-badge.png`. |
 | `src/transformer.py` | Transformações puras da coleta diária e serialização tipada (`dataframe_to_rows`, incluindo `nullable_int` e `nullable_float`). |
-| `src/analytics.py` | Normalização via `LEFT JOIN` por `(DATA_TRATADA, TAG)`, backfill histórico desde `2026-08-28`, deduplicação de eventos e cálculo do Clan Health Score. |
-| `src/dashboard_export.py` | Exportação compacta e estrita (`allow_nan=False`) de `docs/data/dashboard.json` sem qualquer dado sensível. |
+| `src/analytics.py` | Normalização via `LEFT JOIN` por `(data_tratada, tag)`, backfill histórico desde `2026-08-28`, deduplicação de eventos e cálculo do Clan Health Score. |
+| `src/dashboard_export.py` | Exportação compacta e estrita (`allow_nan=False`) de `docs/data/dashboard.json` (incluindo `clan_badge_path` em `clan_summary`), sem qualquer dado sensível. |
 | `src/postgres_loader.py` | Conexão `psycopg` v3 (`prepare_threshold=None`), migrations automáticas (`public.schema_migrations`), carga idempotente na camada `bronze` (`ON CONFLICT DO NOTHING`), leitura tipada, materialização atômica da camada `gold` e auditoria em `bronze.etl_runs`. |
-| `src/pipeline.py` | Orquestração de `run_pipeline()` e `run_modeling()` sobre PostgreSQL, fechamento seguro da conexão, sanitização de `DATABASE_URL` em erros e revogação obrigatória da chave temporária da Supercell no bloco `finally`. |
+| `src/pipeline.py` | Orquestração de `run_pipeline()` e `run_modeling()` sobre PostgreSQL, download do brasão antes do export, fechamento seguro da conexão, sanitização de `DATABASE_URL` em erros e revogação obrigatória da chave temporária da Supercell no bloco `finally`. |
 
 ---
 
@@ -69,7 +91,7 @@ Todas as inserções usam **`ON CONFLICT (...) DO NOTHING`**, garantindo reexecu
 | --- | --- | --- |
 | `bronze.raw_member_daily` | `(clan_tag, data_tratada, tag)` | Histórico diário de membros e contadores brutos (17 colunas de domínio + `clan_tag`, `data_tratada`, `ingested_at`). |
 | `bronze.raw_member_snapshot` | `(clan_tag, data_tratada, tag)` | Snapshots diários enriquecidos (CV, liga de troféus, escudo, estado/ID de guerra, CWL, Capital e campos `nullable_int`: `estrelas_guerra_total`, `contribuicao_capital_total`, `pontos_jogos_cla`). |
-| `bronze.raw_clan_meta` | `(clan_tag, data_tratada)` | Metadados diários do clã (nome, nível, pontos, capital, win streak, liga de guerra e headcount). |
+| `bronze.raw_clan_meta` | `(clan_tag, data_tratada)` | Metadados diários do clã (nome, nível, pontos do clã, capital, sequência de vitórias, liga de guerra e total de membros). |
 | `bronze.etl_runs` | `run_id` (`BIGSERIAL`) | Auditoria de execuções (`clan_tag`, `data_tratada`, `mode`: `full` / `only_model` / `skip_model`, `status`: `RUNNING` / `SUCCESS` / `FAILED`, `rows_bronze`, `rows_gold`, timestamps e `error_message` sanitizado). |
 
 ### Camada `silver` (visão canônica unificada)
@@ -84,34 +106,34 @@ A cada execução de modelagem (`write_db=True`), as 4 tabelas do `clan_tag` sã
 
 | Tabela | Chave Primária / FKs | Descrição |
 | --- | --- | --- |
-| `gold.dim_membros` | PK `(clan_tag, tag)` | Estado atual consolidado de cada membro (evita duplicação por promoção ou troca de nome), status `ATIVO`/`INATIVO`, permanência real, retornos, streak sem contribuir, Health Score (`0–100`) e temporada de doações atual. |
-| `gold.fato_semanal` | PK `(clan_tag, semana_iso, tag)` · FK → `gold.dim_membros (clan_tag, tag)` | Matriz semanal ordenada cronologicamente via `inicio_semana` (`DATE`) com métricas deduplicadas, flags de atividade e `health_score_semanal` (`0–100`). |
+| `gold.dim_membros` | PK `(clan_tag, tag)` | Estado atual consolidado de cada membro (evita duplicação por promoção ou troca de nome), vínculo `ATIVO`/`INATIVO`, permanência real, retornos, sequência sem contribuir, Health Score (`0–100`) e temporada de doações atual. |
+| `gold.fato_semanal` | PK `(clan_tag, semana_iso, tag)` · FK → `gold.dim_membros (clan_tag, tag)` | Matriz semanal ordenada cronologicamente via `inicio_semana` (`DATE`) com métricas deduplicadas, indicadores de participação e `health_score_semanal` (`0–100`). |
 | `gold.fato_eventos` | PK `(clan_tag, tipo_evento, evento_id, tag)` · FK → `gold.dim_membros (clan_tag, tag)` | Consolidado deduplicado de `GUERRA`, `LIGA`, `CAPITAL`, `DOACAO_TEMPORADA` e `JOGOS_CLA` (`origem_id` ∈ `OFICIAL`, `BACKFILL`). |
-| `gold.resumo_cla` | PK `(clan_tag, data_tratada)` | Série temporal diária com headcount, entradas, saídas, turnover %, % de ativos na semana, Health Score médio, doações da temporada e join com `bronze.raw_clan_meta`. |
+| `gold.resumo_cla` | PK `(clan_tag, data_tratada)` | Série temporal diária com `headcount`, entradas, saídas, `turnover_pct`, % de ativos na semana, Health Score médio, doações da temporada e join com `bronze.raw_clan_meta`. |
 
 ---
 
 ## Regras de Deduplicação e Backfill Retroativo
 
-A união entre `DADOS` e `SNAPSHOTS_ENRIQUECIDOS` é feita via **`LEFT JOIN` por `(DATA_TRATADA, TAG)`** (normalizada para `YYYY-MM-DD`), nunca pelo timestamp exato de `DATA_COLETA`.
+A união entre `bronze.raw_member_daily` e `bronze.raw_member_snapshot` (exposta na view `silver.member_daily_unified`) é feita via **`LEFT JOIN` por `(clan_tag, data_tratada, tag)`**, nunca pelo timestamp exato de `data_coleta`.
 
-- **Guerra Regular (`TIPO_EVENTO = "GUERRA"`):**
-  - **Regra crítica (`preparation`):** quando `GUERRA_ESTADO == "preparation"` ou `"notInWar"`, o dia **não é avaliável** — `ESCALADO_GUERRA` e `GUERRA_LIMITE_ATAQUES` são ignorados e não geram evento nem penalizam aproveitamento ou Health Score.
-  - Quando `GUERRA_ESTADO` é `inWar` ou `warEnded` com `GUERRA_END_TIME`, usa-se o ID oficial `GUERRA_<GUERRA_END_TIME>` (`ORIGEM_ID = "OFICIAL"`), unificando o bloco anterior de backfill caso haja continuação monotônica (intervalo `<= 2` dias sem quedas em ataques/estrelas/destruição).
-  - No histórico sem snapshot (`ORIGEM_ID = "BACKFILL"`), dias consecutivos com `ATAQUES_GUERRA > 0` e progressão monotônica são agrupados em `GUERRA_<DATA_INICIO>`. A semana de referência (`SEMANA_ISO`) usa a data no fuso configurado em `TIMEZONE` (padrão `America/Sao_Paulo`) de `GUERRA_END_TIME` (oficial) ou o último dia com alteração real (backfill), descartando repetições de `warEnded`.
-- **Liga de Guerras / CWL (`TIPO_EVENTO = "LIGA"`):**
-  - Usa `LIGA_<LIGA_TEMPORADA>` (`OFICIAL`) quando disponível, unificando blocos contíguos da mesma temporada. No backfill (`BACKFILL`), agrupa dias com `ATAQUES_LIGA > 0` (tolerando gaps `<= 3` dias) sem queda de ataques nos mesmos jogadores.
-  - Em `FATO_EVENTOS`, usa-se o máximo por `(EVENTO_ID, TAG)` (nunca some os 8–12 dias repetidos).
-  - Em `FATO_SEMANAL`, calculam-se **deltas diários contra o máximo acumulado anterior** da temporada por `TAG` — dias repetidos geram delta `0` e a soma das semanas reconcilia exatamente com `FATO_EVENTOS`.
-- **Capital do Clã (`TIPO_EVENTO = "CAPITAL"`):**
-  - Usa `CAPITAL_<YYYY-MM-DD>` a partir de `CAPITAL_START_TIME` no fuso configurado em `TIMEZONE` (padrão `America/Sao_Paulo`, `OFICIAL`).
-  - No backfill (`BACKFILL`), mapeia cada dia para a sexta-feira da raid correspondente (sábado `-1d`, domingo `-2d`, seg–qui sexta anterior; sexta verifica reset coletivo `>= 50%` ou dia zerado para distinguir coleta pré-reset da madrugada). A transição backfill → `CAPITAL_START_TIME` unifica automaticamente no mesmo `EVENTO_ID`.
-  - Membros presentes na janela `[sexta, segunda]` da raid ou que atacaram na raid são elegíveis ao pilar Capital na `SEMANA_ISO` da sexta-feira.
-- **Temporadas de Doações (`TIPO_EVENTO = "DOACAO_TEMPORADA"`):**
+- **Guerra Regular (`tipo_evento = 'GUERRA'`):**
+  - **Regra crítica (`preparation`):** quando `guerra_estado == 'preparation'` ou `'notInWar'`, o dia **não é avaliável** — `escalado_guerra` e `guerra_limite_ataques` são ignorados e não geram evento nem penalizam aproveitamento ou Health Score.
+  - Quando `guerra_estado` é `inWar` ou `warEnded` com `guerra_end_time`, usa-se o ID oficial `GUERRA_<guerra_end_time>` (`origem_id = 'OFICIAL'`), unificando o bloco anterior de backfill caso haja continuação monotônica (intervalo `<= 2` dias sem quedas em ataques/estrelas/destruição).
+  - No histórico sem snapshot (`origem_id = 'BACKFILL'`), dias consecutivos com `ataques_guerra > 0` e progressão monotônica são agrupados em `GUERRA_<data_inicio>`. A semana de referência (`semana_iso`) usa a data no fuso configurado em `TIMEZONE` (padrão `America/Sao_Paulo`) de `guerra_end_time` (oficial) ou o último dia com alteração real (backfill), descartando repetições de `warEnded`.
+- **Liga de Guerras / CWL (`tipo_evento = 'LIGA'`):**
+  - Usa `LIGA_<liga_temporada>` (`OFICIAL`) quando disponível, unificando blocos contíguos da mesma temporada. No backfill (`BACKFILL`), agrupa dias com `ataques_liga > 0` (tolerando gaps `<= 3` dias) sem queda de ataques nos mesmos jogadores.
+  - Em `gold.fato_eventos`, usa-se o máximo por `(evento_id, tag)` (nunca soma os 8–12 dias repetidos).
+  - Em `gold.fato_semanal`, calculam-se **deltas diários contra o máximo acumulado anterior** da temporada por `tag` — dias repetidos geram delta `0` e a soma das semanas reconcilia exatamente com `gold.fato_eventos`.
+- **Capital do Clã (`tipo_evento = 'CAPITAL'`):**
+  - Usa `CAPITAL_<YYYY-MM-DD>` a partir de `capital_start_time` no fuso configurado em `TIMEZONE` (padrão `America/Sao_Paulo`, `OFICIAL`).
+  - No backfill (`BACKFILL`), mapeia cada dia para a sexta-feira da raid correspondente (sábado `-1d`, domingo `-2d`, seg–qui sexta anterior; sexta verifica reset coletivo `>= 50%` ou dia zerado para distinguir coleta pré-reset da madrugada). A transição backfill → `capital_start_time` unifica automaticamente no mesmo `evento_id`.
+  - Membros presentes na janela `[sexta, segunda]` da raid ou que atacaram na raid são elegíveis ao pilar Capital na `semana_iso` da sexta-feira.
+- **Temporadas de Doações (`tipo_evento = 'DOACAO_TEMPORADA'`):**
   - Resets coletivos são detectados quando `>= 50%` dos membros presentes nos dois dias com doações positivas sofrem queda.
   - Deltas diários tratam retornos (ausente no dia anterior) e saídas/retornos no mesmo dia (`don_cur < don_prev` usa `don_cur`).
-- **Jogos do Clã (`TIPO_EVENTO = "JOGOS_CLA"`):**
-  - A partir de `SNAPSHOTS_ENRIQUECIDOS.PONTOS_JOGOS_CLA`, apenas deltas positivos a partir da 2ª observação não nula por `TAG` são contabilizados (agrupados por `JOGOS_<YYYY-MM>`).
+- **Jogos do Clã (`tipo_evento = 'JOGOS_CLA'`):**
+  - A partir de `bronze.raw_member_snapshot.pontos_jogos_cla`, apenas deltas positivos a partir da 2ª observação não nula por `tag` são contabilizados (agrupados por `JOGOS_<YYYY-MM>`).
 
 ---
 
@@ -119,16 +141,16 @@ A união entre `DADOS` e `SNAPSHOTS_ENRIQUECIDOS` é feita via **`LEFT JOIN` por
 
 Todos os pesos, metas e limiares são configuráveis via `HealthScoreConfig` (e variáveis de ambiente opcionais em `load_config()`).
 
-| Pilar | Peso padrão | Env override | Aplicabilidade | Sub-score (0–100) |
+| Pilar | Peso padrão | Variável opcional | Aplicabilidade | Sub-score (0–100) |
 | --- | :---: | --- | --- | --- |
-| Doações | `20` | `PESO_DOACOES` | Sempre | $\min(100, \frac{\text{doações\_semana}}{\text{meta\_doacoes\_semanal}} \times 100)$ |
-| Guerra Regular | `25` | `PESO_GUERRA` | `GUERRA_ATAQUES_POSSIVEIS > 0` | $0{,}70 \cdot \min(100, \frac{\text{ataques}}{\text{possíveis}} \times 100) + 0{,}30 \cdot \min(100, \frac{\text{estrelas}}{\text{possíveis} \times 3} \times 100)$ |
-| Liga (CWL) | `25` | `PESO_LIGA` | `LIGA_ATAQUES_POSSIVEIS > 0` | $0{,}70 \cdot \min(100, \frac{\text{ataques}}{\text{possíveis}} \times 100) + 0{,}30 \cdot \min(100, \frac{\text{estrelas}}{\text{possíveis} \times 3} \times 100)$ |
-| Capital | `20` | `PESO_CAPITAL` | `CAPITAL_ATAQUES_POSSIVEIS > 0` | $0{,}80 \cdot \min(100, \frac{\text{ataques}}{\text{possíveis}} \times 100) + 0{,}20 \cdot \min(100, \frac{\text{ouro}}{\text{meta\_ouro\_capital}} \times 100)$ |
-| Consistência | `10` | `PESO_CONSISTENCIA` | Sempre | `%` de semanas com `ATIVO_GERAL = 1` nas últimas até 4 semanas presentes |
+| Doações | `20` | `PESO_DOACOES` | Sempre | $\min\left(100,\; \frac{\text{doações}}{\text{meta semanal}} \times 100\right)$ |
+| Guerra Regular | `25` | `PESO_GUERRA` | `guerra_ataques_possiveis > 0` | $0{,}70 \cdot \min\left(100,\; \frac{\text{ataques}}{\text{possíveis}} \times 100\right) + 0{,}30 \cdot \min\left(100,\; \frac{\text{estrelas}}{\text{possíveis} \times 3} \times 100\right)$ |
+| Liga (CWL) | `25` | `PESO_LIGA` | `liga_ataques_possiveis > 0` | $0{,}70 \cdot \min\left(100,\; \frac{\text{ataques}}{\text{possíveis}} \times 100\right) + 0{,}30 \cdot \min\left(100,\; \frac{\text{estrelas}}{\text{possíveis} \times 3} \times 100\right)$ |
+| Capital | `20` | `PESO_CAPITAL` | `capital_ataques_possiveis > 0` | $0{,}80 \cdot \min\left(100,\; \frac{\text{ataques}}{\text{possíveis}} \times 100\right) + 0{,}20 \cdot \min\left(100,\; \frac{\text{ouro}}{\text{meta de ouro}} \times 100\right)$ |
+| Consistência | `10` | `PESO_CONSISTENCIA` | Sempre | `%` de semanas ativas nas últimas até 4 semanas presentes |
 
 **Metas e limiares padrão:**
-- `LIMIAR_ATIVO_DOACAO_SEMANAL = 50` (define `ATIVO_DOACAO = 1`, que agora compõe `ATIVO_GERAL`).
+- `LIMIAR_ATIVO_DOACAO_SEMANAL = 50` (define `ativo_doacao = 1`, que compõe `ativo_geral`).
 - `META_DOACOES_SEMANAL = 250`.
 - `META_ATAQUES_CAPITAL = 6`.
 - `META_OURO_CAPITAL = 12000`.
@@ -137,61 +159,61 @@ Todos os pesos, metas e limiares são configuráveis via `HealthScoreConfig` (e 
 
 **Redistribuição proporcional:** quando um pilar não é aplicável (ex.: semana sem CWL, jogador não escalado em guerra ou guerra em `preparation`), o peso daquele pilar sai do denominador:
 
-$$\text{HEALTH\_SCORE\_SEMANAL} = \text{round}\left(\frac{\sum_{p \in \text{aplicáveis}} w_p \cdot s_p}{\sum_{p \in \text{aplicáveis}} w_p},\; 1\right)$$
+$$\text{Health Score Semanal} = \text{round}\left(\frac{\sum_{p \in \text{aplicáveis}} w_p \cdot s_p}{\sum_{p \in \text{aplicáveis}} w_p},\; 1\right)$$
 
-**`HEALTH_SCORE_ATUAL` (`DIM_MEMBROS`):** média ponderada por recência com pesos `[0.40, 0.30, 0.20, 0.10]` (normalizados) sobre as últimas até 4 semanas consolidadas do membro (ignorando a semana em curso caso ela tenha menos de `MIN_DIAS_SEMANA_CONSOLIDADA` dias coletados, exceto se for a única semana do membro).
+**`health_score_atual` (`gold.dim_membros`):** média ponderada por recência com pesos `[0.40, 0.30, 0.20, 0.10]` (normalizados) sobre as últimas até 4 semanas consolidadas do membro (ignorando a semana em curso caso ela tenha menos de `MIN_DIAS_SEMANA_CONSOLIDADA` dias coletados, exceto se for a única semana do membro).
 
 ---
 
 ## Dicionário de KPIs
 
-### `DIM_MEMBROS`
-- `STATUS`: `ATIVO` se presente na última data coletada do clã; senão `INATIVO`.
-- `DIAS_NO_CLA_TOTAL`: total de datas coletadas em que a `TAG` apareceu.
-- `DIAS_CONSECUTIVOS_ATUAIS`: sequência atual de datas coletadas consecutivas até a última coleta (`0` para `INATIVO`).
-- `QTD_RETORNOS`: quantidade de vezes que o membro voltou após ausência em pelo menos uma coleta real do clã (dias sem execução do cron não geram falso retorno).
-- `SEMANAS_SEGUIDAS_SEM_CONTRIBUIR`: semanas consecutivas com `ATIVO_GERAL = 0` (com proteção para semana em curso incompleta).
-- `HEALTH_SCORE_ATUAL`: score ponderado de recência (0–100).
-- `TEMPORADA_DOACAO_ATUAL`, `DOACOES_TEMPORADA_ATUAL`, `RECEBIDAS_TEMPORADA_ATUAL`, `TAXA_DOACAO_TEMPORADA_ATUAL`: acumulado na temporada de doações vigente.
+### `gold.dim_membros`
+- `status`: `ATIVO` se presente na última data coletada do clã; senão `INATIVO`.
+- `dias_no_cla_total`: total de datas coletadas em que a `tag` apareceu.
+- `dias_consecutivos_atuais`: sequência atual de datas coletadas consecutivas até a última coleta (`0` para `INATIVO`).
+- `qtd_retornos`: quantidade de vezes que o membro voltou após ausência em pelo menos uma coleta real do clã (dias sem execução do cron não geram falso retorno).
+- `semanas_seguidas_sem_contribuir`: semanas consecutivas com `ativo_geral = 0` (com proteção para semana em curso incompleta).
+- `health_score_atual`: nota ponderada de recência (0–100).
+- `temporada_doacao_atual`, `doacoes_temporada_atual`, `recebidas_temporada_atual`, `taxa_doacao_temporada_atual`: acumulado na temporada de doações vigente.
 
-### `FATO_SEMANAL`
-- `SEMANA_ISO` / `INICIO_SEMANA` / `FIM_SEMANA`: chave ISO (`YYYY-Www`) e datas de segunda a domingo para ordenação cronológica exata.
-- `APROVEITAMENTO_*_PCT`: `min(100, realizados / possíveis * 100)` quando elegível; nulo (`NULL` no PostgreSQL / `null` no JSON) quando não aplicável.
-- `ATIVO_GUERRA`, `ATIVO_LIGA`, `ATIVO_CAPITAL`, `ATIVO_DOACAO`: indicadores binários semanais (`0`/`1`).
-- `ATIVO_GERAL`: `1` se qualquer um dos 4 pilares de atividade acima for `1`.
-- `HEALTH_SCORE_SEMANAL`: nota da semana (0–100).
+### `gold.fato_semanal`
+- `semana_iso` / `inicio_semana` / `fim_semana`: chave ISO (`YYYY-Www` no banco/JSON, exibida em português como `YYYY-Sww` / `Sww` no dashboard) e datas de segunda a domingo para ordenação cronológica exata.
+- `aproveitamento_*_pct`: `min(100, realizados / possíveis * 100)` quando elegível; `NULL` no PostgreSQL (`null` no JSON) quando não aplicável.
+- `ativo_guerra`, `ativo_liga`, `ativo_capital`, `ativo_doacao`: indicadores binários semanais (`0`/`1`).
+- `ativo_geral`: `1` se qualquer um dos 4 pilares acima for `1`.
+- `health_score_semanal`: nota da semana (0–100).
 
-### `FATO_EVENTOS`
-- `TIPO_EVENTO`: `GUERRA`, `LIGA`, `CAPITAL`, `DOACAO_TEMPORADA` ou `JOGOS_CLA`.
-- `ORIGEM_ID`: `OFICIAL` (ID vindo da API via `SNAPSHOTS_ENRIQUECIDOS`) ou `BACKFILL` (reconstruído historicamente de `DADOS`).
+### `gold.fato_eventos`
+- `tipo_evento`: `GUERRA`, `LIGA`, `CAPITAL`, `DOACAO_TEMPORADA` ou `JOGOS_CLA`.
+- `origem_id`: `OFICIAL` (ID vindo da API via `bronze.raw_member_snapshot`) ou `BACKFILL` (reconstruído historicamente de `bronze.raw_member_daily`).
 
-### `RESUMO_CLA`
-- `TURNOVER_PCT`: `((ENTRADAS + SAIDAS) / 2) / ((HEADCOUNT_ANT + HEADCOUNT_ATUAL) / 2) * 100`.
-- `MEMBROS_ATIVOS_SEMANA`, `PCT_ATIVOS_SEMANA`, `HEALTH_SCORE_MEDIO_SEMANA`: agregados semanais de `FATO_SEMANAL`.
-- `DOACOES_DIA_DELTA` e `DOACOES_TEMPORADA_ACUM`: fluxo diário e acumulado da temporada de doações.
-- `CLAN_LEVEL`, `CLAN_POINTS`, `CLAN_CAPITAL_POINTS`, `WAR_WIN_STREAK`, `WAR_LEAGUE`: metadados de `CLA_META_RAW` quando disponíveis.
+### `gold.resumo_cla`
+- `turnover_pct`: `((entradas + saidas) / 2) / ((headcount_ant + headcount_atual) / 2) * 100`.
+- `membros_ativos_semana`, `pct_ativos_semana`, `health_score_medio_semana`: agregados semanais de `gold.fato_semanal`.
+- `doacoes_dia_delta` e `doacoes_temporada_acum`: fluxo diário e acumulado da temporada de doações.
+- `clan_level`, `clan_points`, `clan_capital_points`, `war_win_streak`, `war_league`: metadados de `bronze.raw_clan_meta` quando disponíveis.
 
 ---
 
-## Exportação JSON (`docs/data/dashboard.json`)
+## Exportação JSON (`docs/data/dashboard.json`) e Brasão (`docs/data/clan-badge.png`)
 
 O arquivo compacto e versionável contém:
 - `schema_version` (`"2.0"`) e `generated_at` (ISO-8601 no fuso configurado em `TIMEZONE`, padrão `America/Sao_Paulo` / `UTC-3`)
-- `clan_summary` (metadados do clã, KPIs consolidados, `dedup_totals` e `health_score_config`)
-- `members` (`DIM_MEMBROS` em `snake_case`)
-- `weekly_matrix` (`FATO_SEMANAL` em `snake_case`)
-- `events` (`FATO_EVENTOS` em `snake_case`)
+- `clan_summary` (metadados do clã, `clan_badge_path`, KPIs consolidados, `dedup_totals` e `health_score_config`)
+- `members` (`gold.dim_membros`)
+- `weekly_matrix` (`gold.fato_semanal`)
+- `events` (`gold.fato_eventos`)
 - `donation_seasons` (resumo e top 10 doadores por temporada)
-- `history_series` (`RESUMO_CLA` em `snake_case`)
+- `history_series` (`gold.resumo_cla`)
 
-Nenhuma credencial, e-mail ou `DATABASE_URL` é gravado no JSON.
+O brasão oficial do clã é salvo em `docs/data/clan-badge.png` (validando assinatura PNG e preservando o último arquivo válido em caso de falha de rede). Nenhuma credencial, e-mail ou `DATABASE_URL` é gravado nos artefatos públicos.
 
 ---
 
 ## Uso da CLI
 
 ```bash
-# Execução completa diária (coleta CoC -> bronze -> modelagem -> gold + dashboard.json)
+# Execução completa diária (coleta CoC -> bronze + brasão -> modelagem -> gold + dashboard.json)
 python main.py
 
 # Reprocessa apenas camada gold e docs/data/dashboard.json (idempotente, sem chamar a API CoC)
@@ -208,24 +230,31 @@ python main.py --only-model --dry-run --output-json /tmp/dashboard.json
 
 # Coleta apenas camada bronze (pulando modelagem)
 python main.py --skip-model
+
+# Execução completa sem sobrescrever docs/data/dashboard.json
+python main.py --skip-json
 ```
 
-No GitHub Actions (`.github/workflows/automacao.yml`), o disparo manual (`workflow_dispatch`) também aceita o input booleano `only_model`, e alterações em `docs/data/dashboard.json` são commitadas automaticamente com `[skip ci]`.
+No GitHub Actions (`.github/workflows/automacao.yml`), o agendamento diário roda às **`14:17 BRT` (`17:17 UTC`)**, o disparo manual (`workflow_dispatch`) aceita o input booleano `only_model`, e alterações em `docs/data/dashboard.json` e/ou `docs/data/clan-badge.png` são commitadas automaticamente com `[skip ci]`.
 
 ---
 
 ## Dashboard Web Público (GitHub Pages)
 
-O dashboard público da Fase 3 vive em `dashboard/` (**Vite + React 19 + TypeScript + Vanilla CSS**, dark mode estilo Clash of Clans) e consome `docs/data/dashboard.json` via caminho relativo (`./data/dashboard.json`), funcionando tanto no subpath `/pipeline-coc-headcount/` do GitHub Pages quanto localmente.
+O dashboard público vive em `dashboard/` (**Vite + React 19 + TypeScript + Vanilla CSS**, tema dark Obsidian & Burnished Gold responsivo para desktop e mobile) e consome `./data/dashboard.json` e `./data/clan-badge.png` por caminho relativo, funcionando tanto no subpath `/pipeline-coc-headcount/` quanto localmente.
 
 - **URL pública:** `https://https-junior.github.io/pipeline-coc-headcount/`
+- **Recursos globais:**
+  - Cabeçalho com **brasão oficial sincronizado** (logo + favicon), tag, nível, liga de guerra, sequência de vitórias, **`Pontos do Clã`** (com tooltip explicativo) e botão **Fórmula do Health Score**.
+  - Dock de filtros fixo na rolagem com **`No clã / Ex-membros / Todos`** (padrão: `No clã`), filtro por cargo, busca instantânea por nome/`#TAG` (atalho `/`) e toggle global **`Ocultar parciais`**.
+  - Semanas exibidas em português (**`S`**, ex.: `2026-S51` / `S51`), mantendo compatibilidade interna com as chaves ISO do JSON.
 - **Abas disponíveis:**
-  1. **Visão Geral & Clan Health Score:** KPIs consolidados, evolução semanal do Health Score/% de ativos, headcount/turnover (semanal e diário), Top 10 Health Score, Lista de Atenção (baseada apenas em ausência real de contribuição em semanas consolidadas) e modal dinâmico explicando a fórmula (`clan_summary.health_score_config`).
-  2. **Atividade Semanal:** pré-selecionada na última semana consolidada (`latest_consolidated_week`), com badge visual de *"Semana em andamento"* / *"Semana parcial"* quando `< 4` dias coletados, badges de Guerra, CWL, Capital, Doações e Health Score (1 linha por membro no desktop e cards no mobile).
-  3. **Histórico Semanal (Matriz):** heatmap cronológico com coluna `NOME` fixa (`sticky`), seletor de janela (8, 12 ou todas as semanas), inversão de ordem e alternância entre gradiente de Health Score e status `ATIVO`/`INATIVO`.
-  4. **Doações & Temporadas:** KPIs, ranking e rodapé totalizador estritamente reconciliados no mesmo escopo filtrado, com comparativo clicável entre temporadas.
-  5. **Guerras, CWL & Capital (Eventos):** visão deduplicada de `events[]` com filtro por tipo e evento específico (`event_id`), médias por ataque (estrelas, destruição e ouro na Capital) e estado vazio pronto para `JOGOS_CLA`.
-  - **Ficha do Jogador (Drawer):** acessível clicando em qualquer membro em qualquer aba, com CV, liga de troféus, escudo de guerra, permanência, gráfico semanal de Health Score, histórico de eventos e doações por temporada.
+  1. **Visão Geral:** 5 KPI cards alinhados (incluindo **`Eventos Realizados`** com detalhamento individual por categoria), evolução semanal do Health Score e `%` de ativos, **`Total de Membros & Rotatividade dos Membros`** (semanal/diário), **`Top 10 Health Score`**, **`Lista de Atenção`** (10 itens iniciais + expansão) e modal dinâmico da fórmula (`clan_summary.health_score_config`).
+  2. **Atividade Semanal:** pré-selecionada na última semana consolidada (`latest_consolidated_week`), com banner de semana em andamento/parcial quando `< 4` dias coletados, métricas de Guerra, CWL, Capital, Doações e Health Score (tabela no desktop e cards no mobile).
+  3. **Histórico Semanal:** matriz cronológica com coluna `Membro` fixa (`sticky`), seletor de janela (8, 12 ou todas as semanas), inversão de ordem e alternância entre gradiente de Health Score e status.
+  4. **Doações & Temporadas:** temporada atual como padrão + opção **`Todas as temporadas`** (consolidando a soma histórica com coluna `Temporadas`), KPIs, tabela e rodapé reconciliados no filtro ativo, coluna `Membro` fixa no mobile e gráfico comparativo clicável entre temporadas.
+  5. **Guerras, CWL & Capital:** eventos deduplicados com filtro por tipo e evento específico, **desempate por mérito** (ex.: Guerra/CWL por ataques, estrelas totais e destruição média; Capital por ouro total, ouro médio e ataques), coluna `Membro` fixa no mobile e estado pronto para `Jogos do Clã`.
+  - **Ficha do Jogador (Drawer):** acessível clicando em qualquer membro em qualquer aba, com selo de CV, liga de troféus, escudo de guerra, permanência/retornos/sequência, gráfico semanal de Health Score, histórico de eventos e doações por temporada.
 
 ### Execução local
 
@@ -245,16 +274,29 @@ No repositório no GitHub, acesse:
 
 ### Como funciona o deploy automático
 
-- Como o commit diário de `docs/data/dashboard.json` em `.github/workflows/automacao.yml` usa `GITHUB_TOKEN` + `[skip ci]`, ele **não** dispara um workflow `on: push` separado.
+- Como o commit diário de `docs/data/dashboard.json` e `docs/data/clan-badge.png` em `.github/workflows/automacao.yml` usa `GITHUB_TOKEN` + `[skip ci]`, ele **não** dispara um workflow `on: push` separado.
 - Por isso, `automacao.yml` chama diretamente o workflow reutilizável `.github/workflows/deploy-pages.yml` no job `deploy-pages` (`needs: rodar-etl`), passando o `commit_sha` recém-publicado e com permissões restritas (`pages: write` e `id-token: write`, **sem** `secrets: inherit`).
-- Qualquer push na branch `main` alterando `dashboard/**`, `docs/data/dashboard.json` ou `.github/workflows/deploy-pages.yml` também dispara o deploy automaticamente.
+- Qualquer push na branch `main` alterando `dashboard/**`, `docs/data/dashboard.json`, `docs/data/clan-badge.png` ou `.github/workflows/deploy-pages.yml` também dispara o deploy automaticamente.
 
 ---
 
-## Testes
+## Testes e Qualidade
+
+O workflow `.github/workflows/tests.yml` valida automaticamente backend e frontend em todo pull request e push na `main`:
 
 ```bash
+# Backend (pytest)
 pip install -r requirements-dev.txt
 python3 -m pytest -v
+
+# Frontend (TypeScript + Vite build)
+cd dashboard
+npm ci
+npm run typecheck && npm run build
 ```
 
+---
+
+<p align="center">
+  <sub>Este conteúdo não é afiliado, endossado, patrocinado ou aprovado especificamente pela Supercell, e a Supercell não se responsabiliza por ele. Saiba mais na <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener noreferrer">Supercell Fan Content Policy</a>.</sub>
+</p>

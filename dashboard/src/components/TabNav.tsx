@@ -12,7 +12,7 @@ const TABS: Array<{ id: TabId; label: string; icon: ReactNode }> = [
   { id: 'weekly', label: 'Atividade Semanal', icon: <CalendarDays size={15} aria-hidden="true" /> },
   { id: 'heatmap', label: 'Histórico Semanal', icon: <Grid3x3 size={15} aria-hidden="true" /> },
   { id: 'donations', label: 'Doações & Temporadas', icon: <Gift size={15} aria-hidden="true" /> },
-  { id: 'events', label: 'Guerras, CWL & Capital', icon: <Swords size={15} aria-hidden="true" /> },
+  { id: 'events', label: 'Guerras, CWL, Capital & Jogos do Clã', icon: <Swords size={15} aria-hidden="true" /> },
 ];
 
 export function TabNav({ activeTab, onSelectTab }: TabNavProps) {

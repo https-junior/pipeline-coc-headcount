@@ -73,7 +73,17 @@ export function buildWeekMetas(
 
   const weekBounds = new Map<
     string,
-    { weekStart: string; weekEnd: string; count: number; activeCount: number; scoreSum: number; goal: number; threshold: number }
+    {
+      weekStart: string;
+      weekEnd: string;
+      count: number;
+      activeCount: number;
+      scoreSum: number;
+      goal: number;
+      threshold: number;
+      receivedSum: number;
+      activeDonorsCount: number;
+    }
   >();
   for (const row of weeklyMatrix) {
     const prev = weekBounds.get(row.week_iso);
@@ -86,11 +96,15 @@ export function buildWeekMetas(
         scoreSum: row.health_score,
         goal: row.donation_goal_week ?? 0,
         threshold: row.donation_active_threshold_week ?? 0,
+        receivedSum: row.donations_received,
+        activeDonorsCount: row.donations > 0 ? 1 : 0,
       });
     } else {
       prev.count += 1;
       prev.activeCount += row.active_overall === 1 ? 1 : 0;
       prev.scoreSum += row.health_score;
+      prev.receivedSum += row.donations_received;
+      if (row.donations > 0) prev.activeDonorsCount += 1;
     }
   }
 
@@ -129,6 +143,8 @@ export function buildWeekMetas(
       totalMembersWeek: stats.count,
       donationGoalWeek: stats.goal,
       donationActiveThresholdWeek: stats.threshold,
+      totalDonationsReceivedWeek: stats.receivedSum,
+      activeDonorsWeek: stats.activeDonorsCount,
     };
   });
 }

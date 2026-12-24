@@ -27,6 +27,7 @@ export function formatCompactNumber(value: number): string {
 
 export function formatDecimal(value: number | null | undefined, digits = 1): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (digits === 0) return intFormatter.format(Math.round(value));
   if (digits === 2) return dec2Formatter.format(value);
   return dec1Formatter.format(value);
 }

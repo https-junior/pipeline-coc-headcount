@@ -49,6 +49,14 @@ export function OverviewTab({
     [weekMetas, summary.latest_consolidated_week],
   );
 
+  const hsCfg = summary.health_score_config;
+  const limiarPctNum = hsCfg.limiar_ativo_doacao_pct * 100;
+  const limiarPctTxt = Number.isInteger(limiarPctNum)
+    ? formatPct(limiarPctNum, 0)
+    : formatPct(limiarPctNum, 1);
+  const limiarMin = Math.round(hsCfg.meta_doacoes_min * hsCfg.limiar_ativo_doacao_pct);
+  const limiarMax = Math.round(hsCfg.meta_doacoes_max * hsCfg.limiar_ativo_doacao_pct);
+
   const top10 = useMemo(() => {
     return [...filteredMembers]
       .sort((a, b) => {
@@ -287,12 +295,8 @@ export function OverviewTab({
               </h2>
               <p className="panel-subtitle">
                 Baseada apenas em semanas consolidadas sem contribuição real (guerra, CWL, capital ou
-                doação ≥ {formatPct(summary.health_score_config.limiar_ativo_doacao_pct * 100, 0)} da meta
-                semanal (
-                {Math.round(summary.health_score_config.meta_doacoes_min * summary.health_score_config.limiar_ativo_doacao_pct)}
-                –
-                {Math.round(summary.health_score_config.meta_doacoes_max * summary.health_score_config.limiar_ativo_doacao_pct)}
-                ))
+                doação ≥ {limiarPctTxt} da meta semanal, entre {formatInt(limiarMin)} e{' '}
+                {formatInt(limiarMax)})
               </p>
             </div>
           </div>

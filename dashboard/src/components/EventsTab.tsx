@@ -31,7 +31,9 @@ type SortKey =
   | 'avgDestruction'
   | 'gold'
   | 'avgGold'
-  | 'clanGames';
+  | 'clanGames'
+  | 'avgClanGames'
+  | 'clanGamesGoal';
 
 function getAttackRateBadgeTone(rate: number | null): 'emerald' | 'gold' | 'amber' | 'crimson' {
   const value = rate ?? 0;
@@ -39,6 +41,21 @@ function getAttackRateBadgeTone(rate: number | null): 'emerald' | 'gold' | 'ambe
   if (value >= 75) return 'gold';
   if (value >= 50) return 'amber';
   return 'crimson';
+}
+
+function getClanGamesGoalBadge(row: {
+  participations: number;
+  clanGamesGoalsHit: number;
+}): { label: string; tone: 'emerald' | 'amber' | 'neutral' } {
+  if (row.participations <= 1) {
+    return row.clanGamesGoalsHit > 0
+      ? { label: 'Sim', tone: 'emerald' }
+      : { label: 'Não', tone: 'neutral' };
+  }
+  const label = `${row.clanGamesGoalsHit}/${row.participations}`;
+  if (row.clanGamesGoalsHit === row.participations) return { label, tone: 'emerald' };
+  if (row.clanGamesGoalsHit > 0) return { label, tone: 'amber' };
+  return { label, tone: 'neutral' };
 }
 
 export function EventsTab({
@@ -81,6 +98,10 @@ export function EventsTab({
       else if (sortKey === 'gold') cmp = a.capitalGold - b.capitalGold;
       else if (sortKey === 'avgGold') cmp = (a.avgGoldPerAttack ?? -1) - (b.avgGoldPerAttack ?? -1);
       else if (sortKey === 'clanGames') cmp = a.clanGamesPoints - b.clanGamesPoints;
+      else if (sortKey === 'avgClanGames')
+        cmp = (a.avgClanGamesPerEvent ?? -1) - (b.avgClanGamesPerEvent ?? -1);
+      else if (sortKey === 'clanGamesGoal')
+        cmp = (a.clanGamesGoalRatePct ?? -1) - (b.clanGamesGoalRatePct ?? -1);
       if (cmp !== 0) return cmp * dir;
       if (eventType === 'GUERRA' || eventType === 'LIGA') {
         if (b.stars !== a.stars) return b.stars - a.stars;
@@ -113,7 +134,7 @@ export function EventsTab({
 
   function handleSelectEventId(nextId: string) {
     setSelectedEventId(nextId);
-    if (nextId !== 'ALL' && sortKey === 'participations') {
+    if (nextId !== 'ALL' && (sortKey === 'participations' || sortKey === 'avgClanGames')) {
       setSortKey(eventType === 'CAPITAL' ? 'gold' : eventType === 'JOGOS_CLA' ? 'clanGames' : 'attacks');
       setSortDir('desc');
     }
@@ -141,6 +162,7 @@ export function EventsTab({
   ];
 
   const isCombat = eventType === 'GUERRA' || eventType === 'LIGA';
+  const isClanGames = eventType === 'JOGOS_CLA';
   const showPodium = sortDir === 'desc' && sortKey !== 'name';
 
   function getPodiumRank(row: (typeof sortedRows)[number], idx: number): 1 | 2 | 3 | null {
@@ -238,23 +260,47 @@ export function EventsTab({
               }
             />
 
-            <KpiCard
-              id="kpi-ev-rate"
-              label="Aproveitamento de Ataques"
-              value={formatPct(scoped.kpis.attackRatePct)}
-              tone={
-                (scoped.kpis.attackRatePct ?? 0) >= 90
-                  ? 'emerald'
-                  : (scoped.kpis.attackRatePct ?? 0) >= 75
-                    ? 'gold'
-                    : 'amber'
-              }
-              sub={
-                <span className="mono">
-                  {formatInt(scoped.kpis.totalAttacks)} / {formatInt(scoped.kpis.totalAttackLimit)} ataques
-                </span>
-              }
-            />
+            {isClanGames ? (
+              <KpiCard
+                id="kpi-ev-cg-goal"
+                label="Meta Individual (4k)"
+                value={formatPct(scoped.kpis.clanGamesGoalHitPct, 0)}
+                tone={
+                  (scoped.kpis.clanGamesGoalHitPct ?? 0) >= 75
+                    ? 'emerald'
+                    : (scoped.kpis.clanGamesGoalHitPct ?? 0) >= 50
+                      ? 'gold'
+                      : 'amber'
+                }
+                sub={
+                  <span className="mono">
+                    {formatInt(scoped.kpis.clanGamesGoalHits)} /{' '}
+                    {formatInt(scoped.kpis.clanGamesParticipationsTotal)}{' '}
+                    {selectedEventId === 'ALL' && scoped.kpis.eventsCount > 1
+                      ? 'participações'
+                      : 'jogadores'}
+                  </span>
+                }
+              />
+            ) : (
+              <KpiCard
+                id="kpi-ev-rate"
+                label="Aproveitamento de Ataques"
+                value={formatPct(scoped.kpis.attackRatePct)}
+                tone={
+                  (scoped.kpis.attackRatePct ?? 0) >= 90
+                    ? 'emerald'
+                    : (scoped.kpis.attackRatePct ?? 0) >= 75
+                      ? 'gold'
+                      : 'amber'
+                }
+                sub={
+                  <span className="mono">
+                    {formatInt(scoped.kpis.totalAttacks)} / {formatInt(scoped.kpis.totalAttackLimit)} ataques
+                  </span>
+                }
+              />
+            )}
 
             {isCombat ? (
               <>
@@ -302,6 +348,11 @@ export function EventsTab({
                   label="Pontos Jogos do Clã"
                   value={formatInt(scoped.kpis.totalClanGamesPoints)}
                   accentTone="gold"
+                  sub={
+                    selectedEventId === 'ALL'
+                      ? `Média ${formatInt(scoped.kpis.avgClanGamesPerEvent)} pts / evento`
+                      : 'Total no evento selecionado'
+                  }
                 />
                 <KpiCard
                   id="kpi-ev-cg-avg"
@@ -312,6 +363,7 @@ export function EventsTab({
                       : 0,
                   )}
                   accentTone="steel"
+                  sub="Pontos totais ÷ participantes"
                 />
               </>
             )}
@@ -351,24 +403,28 @@ export function EventsTab({
                           </button>
                         </th>
                       )}
-                      <th className="num" aria-sort={sortKey === 'attacks' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                        <button
-                          type="button"
-                          className={`sort-btn ${sortKey === 'attacks' ? 'active' : ''}`}
-                          onClick={() => toggleSort('attacks')}
-                        >
-                          Ataques {renderSortIcon('attacks')}
-                        </button>
-                      </th>
-                      <th className="num" aria-sort={sortKey === 'rate' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                        <button
-                          type="button"
-                          className={`sort-btn ${sortKey === 'rate' ? 'active' : ''}`}
-                          onClick={() => toggleSort('rate')}
-                        >
-                          Aproveit. {renderSortIcon('rate')}
-                        </button>
-                      </th>
+                      {!isClanGames && (
+                        <>
+                          <th className="num" aria-sort={sortKey === 'attacks' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                            <button
+                              type="button"
+                              className={`sort-btn ${sortKey === 'attacks' ? 'active' : ''}`}
+                              onClick={() => toggleSort('attacks')}
+                            >
+                              Ataques {renderSortIcon('attacks')}
+                            </button>
+                          </th>
+                          <th className="num" aria-sort={sortKey === 'rate' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                            <button
+                              type="button"
+                              className={`sort-btn ${sortKey === 'rate' ? 'active' : ''}`}
+                              onClick={() => toggleSort('rate')}
+                            >
+                              Aproveit. {renderSortIcon('rate')}
+                            </button>
+                          </th>
+                        </>
+                      )}
                       {isCombat && (
                         <>
                           <th className="num" aria-sort={sortKey === 'avgStars' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
@@ -413,22 +469,45 @@ export function EventsTab({
                           </th>
                         </>
                       )}
-                      {eventType === 'JOGOS_CLA' && (
-                        <th className="num" aria-sort={sortKey === 'clanGames' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                          <button
-                            type="button"
-                            className={`sort-btn ${sortKey === 'clanGames' ? 'active' : ''}`}
-                            onClick={() => toggleSort('clanGames')}
-                          >
-                            Pontos {renderSortIcon('clanGames')}
-                          </button>
-                        </th>
+                      {isClanGames && (
+                        <>
+                          <th className="num" aria-sort={sortKey === 'clanGames' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                            <button
+                              type="button"
+                              className={`sort-btn ${sortKey === 'clanGames' ? 'active' : ''}`}
+                              onClick={() => toggleSort('clanGames')}
+                            >
+                              Pontos {renderSortIcon('clanGames')}
+                            </button>
+                          </th>
+                          {selectedEventId === 'ALL' && (
+                            <th className="num" aria-sort={sortKey === 'avgClanGames' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                              <button
+                                type="button"
+                                className={`sort-btn ${sortKey === 'avgClanGames' ? 'active' : ''}`}
+                                onClick={() => toggleSort('avgClanGames')}
+                              >
+                                Média / Evento {renderSortIcon('avgClanGames')}
+                              </button>
+                            </th>
+                          )}
+                          <th className="num" aria-sort={sortKey === 'clanGamesGoal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                            <button
+                              type="button"
+                              className={`sort-btn ${sortKey === 'clanGamesGoal' ? 'active' : ''}`}
+                              onClick={() => toggleSort('clanGamesGoal')}
+                            >
+                              Meta 4k {renderSortIcon('clanGamesGoal')}
+                            </button>
+                          </th>
+                        </>
                       )}
                     </tr>
                   </thead>
                   <tbody>
                     {sortedRows.map((row, idx) => {
                       const podiumRank = getPodiumRank(row, idx);
+                      const goal = isClanGames ? getClanGamesGoalBadge(row) : null;
                       return (
                         <tr
                           key={row.tag}
@@ -469,16 +548,20 @@ export function EventsTab({
                           {selectedEventId === 'ALL' && (
                             <td className="num mono">{row.participations}</td>
                           )}
-                          <td className="num mono">
-                            {row.attacks}/{row.attackLimit}
-                          </td>
-                          <td className="num">
-                            <span
-                              className={`badge badge-mono badge-${getAttackRateBadgeTone(row.attackRatePct)}`}
-                            >
-                              {formatPct(row.attackRatePct, 1)}
-                            </span>
-                          </td>
+                          {!isClanGames && (
+                            <>
+                              <td className="num mono">
+                                {row.attacks}/{row.attackLimit}
+                              </td>
+                              <td className="num">
+                                <span
+                                  className={`badge badge-mono badge-${getAttackRateBadgeTone(row.attackRatePct)}`}
+                                >
+                                  {formatPct(row.attackRatePct, 1)}
+                                </span>
+                              </td>
+                            </>
+                          )}
                           {isCombat && (
                             <>
                               <td className="num">
@@ -514,8 +597,18 @@ export function EventsTab({
                               <td className="num mono">{formatInt(row.avgGoldPerAttack)}</td>
                             </>
                           )}
-                          {eventType === 'JOGOS_CLA' && (
-                            <td className="num mono text-gold">{formatInt(row.clanGamesPoints)}</td>
+                          {isClanGames && goal && (
+                            <>
+                              <td className="num mono text-gold">{formatInt(row.clanGamesPoints)}</td>
+                              {selectedEventId === 'ALL' && (
+                                <td className="num mono">{formatInt(row.avgClanGamesPerEvent)}</td>
+                              )}
+                              <td className="num">
+                                <span className={`badge badge-mono badge-${goal.tone}`}>
+                                  {goal.label}
+                                </span>
+                              </td>
+                            </>
                           )}
                         </tr>
                       );
@@ -541,13 +634,17 @@ export function EventsTab({
                       }}
                     >
                       {selectedEventId === 'ALL' && <option value="participations">Eventos</option>}
-                      <option value="attacks">Ataques</option>
-                      <option value="rate">Aproveitamento</option>
+                      {!isClanGames && <option value="attacks">Ataques</option>}
+                      {!isClanGames && <option value="rate">Aproveitamento</option>}
                       {isCombat && <option value="avgStars">Estrelas / Atq</option>}
                       {isCombat && <option value="avgDestruction">Destruição / Atq</option>}
                       {eventType === 'CAPITAL' && <option value="gold">Ouro Total</option>}
                       {eventType === 'CAPITAL' && <option value="avgGold">Ouro / Atq</option>}
-                      {eventType === 'JOGOS_CLA' && <option value="clanGames">Pontos</option>}
+                      {isClanGames && <option value="clanGames">Pontos</option>}
+                      {isClanGames && selectedEventId === 'ALL' && (
+                        <option value="avgClanGames">Média / Evento</option>
+                      )}
+                      {isClanGames && <option value="clanGamesGoal">Meta 4k</option>}
                       <option value="name">Nome (A–Z)</option>
                     </select>
                     <button
@@ -565,6 +662,7 @@ export function EventsTab({
 
                 {sortedRows.map((row, idx) => {
                   const podiumRank = getPodiumRank(row, idx);
+                  const goal = isClanGames ? getClanGamesGoalBadge(row) : null;
                   return (
                     <button
                       key={`mob-${row.tag}`}
@@ -595,7 +693,7 @@ export function EventsTab({
                             </div>
                           </div>
                         </div>
-                        {eventType === 'JOGOS_CLA' ? (
+                        {isClanGames ? (
                           <span className="badge badge-mono badge-gold">
                             {formatInt(row.clanGamesPoints)} pts
                           </span>
@@ -610,7 +708,7 @@ export function EventsTab({
 
                       <div
                         className={`mobile-card-grid${
-                          eventType === 'JOGOS_CLA'
+                          isClanGames
                             ? selectedEventId === 'ALL'
                               ? ' is-cols-3'
                               : ''
@@ -625,17 +723,36 @@ export function EventsTab({
                             <span className="mobile-kv-value">{row.participations}</span>
                           </div>
                         )}
-                        <div className="mobile-kv">
-                          <span className="mobile-kv-label">Ataques</span>
-                          <span className="mobile-kv-value">
-                            {row.attacks}/{row.attackLimit}
-                          </span>
-                        </div>
-                        {eventType === 'JOGOS_CLA' && (
+                        {!isClanGames && (
                           <div className="mobile-kv">
-                            <span className="mobile-kv-label">Aproveit.</span>
-                            <span className="mobile-kv-value">{formatPct(row.attackRatePct, 1)}</span>
+                            <span className="mobile-kv-label">Ataques</span>
+                            <span className="mobile-kv-value">
+                              {row.attacks}/{row.attackLimit}
+                            </span>
                           </div>
+                        )}
+                        {isClanGames && goal && (
+                          <>
+                            {selectedEventId === 'ALL' && (
+                              <div className="mobile-kv">
+                                <span className="mobile-kv-label">Média / Evento</span>
+                                <span className="mobile-kv-value">
+                                  {formatInt(row.avgClanGamesPerEvent)}
+                                </span>
+                              </div>
+                            )}
+                            <div className="mobile-kv">
+                              <span className="mobile-kv-label">Meta 4k</span>
+                              <span className="mobile-kv-value">
+                                <span
+                                  className={`badge badge-mono badge-${goal.tone}`}
+                                  style={{ width: 'fit-content' }}
+                                >
+                                  {goal.label}
+                                </span>
+                              </span>
+                            </div>
+                          </>
                         )}
                         {isCombat && (
                           <>

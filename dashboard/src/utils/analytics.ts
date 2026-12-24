@@ -392,6 +392,8 @@ export interface EventOption {
   participantCount: number;
 }
 
+export const CLAN_GAMES_INDIVIDUAL_GOAL = 4000;
+
 export interface ScopedEventRow {
   tag: string;
   name: string;
@@ -408,6 +410,9 @@ export interface ScopedEventRow {
   capitalGold: number;
   avgGoldPerAttack: number | null;
   clanGamesPoints: number;
+  avgClanGamesPerEvent: number | null;
+  clanGamesGoalsHit: number;
+  clanGamesGoalRatePct: number | null;
 }
 
 export interface ScopedEventsResult {
@@ -425,6 +430,10 @@ export interface ScopedEventsResult {
     totalCapitalGold: number;
     avgGoldPerAttack: number | null;
     totalClanGamesPoints: number;
+    clanGamesGoalHits: number;
+    clanGamesParticipationsTotal: number;
+    clanGamesGoalHitPct: number | null;
+    avgClanGamesPerEvent: number | null;
   };
 }
 
@@ -484,12 +493,14 @@ export function buildScopedEvents(
       destruction: number;
       capitalGold: number;
       clanGamesPoints: number;
+      clanGamesGoalsHit: number;
     }
   >();
 
   for (const e of filteredEvents) {
     const member = memberByTag.get(e.tag);
     const prev = grouped.get(e.tag);
+    const hitGoal = e.clan_games_points >= CLAN_GAMES_INDIVIDUAL_GOAL ? 1 : 0;
     if (!prev) {
       grouped.set(e.tag, {
         name: member?.name ?? e.name,
@@ -502,6 +513,7 @@ export function buildScopedEvents(
         destruction: e.destruction,
         capitalGold: e.capital_gold,
         clanGamesPoints: e.clan_games_points,
+        clanGamesGoalsHit: hitGoal,
       });
     } else {
       prev.events.add(e.event_id);
@@ -511,6 +523,7 @@ export function buildScopedEvents(
       prev.destruction += e.destruction;
       prev.capitalGold += e.capital_gold;
       prev.clanGamesPoints += e.clan_games_points;
+      prev.clanGamesGoalsHit += hitGoal;
     }
   }
 
@@ -520,6 +533,8 @@ export function buildScopedEvents(
   let totalDestruction = 0;
   let totalCapitalGold = 0;
   let totalClanGamesPoints = 0;
+  let totalClanGamesGoalHits = 0;
+  let totalClanGamesParticipations = 0;
 
   const rows: ScopedEventRow[] = [];
   for (const [tag, g] of grouped.entries()) {
@@ -529,6 +544,8 @@ export function buildScopedEvents(
     totalDestruction += g.destruction;
     totalCapitalGold += g.capitalGold;
     totalClanGamesPoints += g.clanGamesPoints;
+    totalClanGamesGoalHits += g.clanGamesGoalsHit;
+    totalClanGamesParticipations += g.events.size;
 
     rows.push({
       tag,
@@ -547,14 +564,19 @@ export function buildScopedEvents(
       capitalGold: g.capitalGold,
       avgGoldPerAttack: g.attacks > 0 ? g.capitalGold / g.attacks : null,
       clanGamesPoints: g.clanGamesPoints,
+      avgClanGamesPerEvent: g.events.size > 0 ? g.clanGamesPoints / g.events.size : null,
+      clanGamesGoalsHit: g.clanGamesGoalsHit,
+      clanGamesGoalRatePct: g.events.size > 0 ? (g.clanGamesGoalsHit / g.events.size) * 100 : null,
     });
   }
+
+  const eventsCount = validEventId === 'ALL' ? eventOptions.length : 1;
 
   return {
     eventOptions,
     rows,
     kpis: {
-      eventsCount: validEventId === 'ALL' ? eventOptions.length : 1,
+      eventsCount,
       participantsCount: rows.length,
       totalAttacks,
       totalAttackLimit,
@@ -566,6 +588,13 @@ export function buildScopedEvents(
       totalCapitalGold,
       avgGoldPerAttack: totalAttacks > 0 ? totalCapitalGold / totalAttacks : null,
       totalClanGamesPoints,
+      clanGamesGoalHits: totalClanGamesGoalHits,
+      clanGamesParticipationsTotal: totalClanGamesParticipations,
+      clanGamesGoalHitPct:
+        totalClanGamesParticipations > 0
+          ? (totalClanGamesGoalHits / totalClanGamesParticipations) * 100
+          : null,
+      avgClanGamesPerEvent: eventsCount > 0 ? totalClanGamesPoints / eventsCount : null,
     },
   };
 }

@@ -214,6 +214,8 @@ export interface WeekMeta {
   totalMembersWeek: number;
   donationGoalWeek: number;
   donationActiveThresholdWeek: number;
+  totalDonationsReceivedWeek: number;
+  activeDonorsWeek: number;
 }
 
 export interface GlobalFilters {

@@ -130,7 +130,7 @@ export function formatEventLabel(
   }
   if (eventType === 'JOGOS_CLA') {
     const season = eventId.replace(/^JOGOS_/, '');
-    return `Jogos ${formatSeasonLabel(season)}`;
+    return `Jogos do Clã ${formatSeasonLabel(season)}`;
   }
   return eventId;
 }

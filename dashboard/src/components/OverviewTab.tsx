@@ -96,7 +96,7 @@ export function OverviewTab({
       {
         key: 'cwl',
         count: dt.cwl_seasons_count,
-        label: dt.cwl_seasons_count === 1 ? 'Liga' : 'Ligas',
+        label: 'CWL',
         metric: `${formatInt(dt.cwl_attacks)} atq`,
       },
       {
@@ -110,7 +110,7 @@ export function OverviewTab({
       items.push({
         key: 'clan_games',
         count: dt.clan_games_events_count,
-        label: dt.clan_games_events_count === 1 ? 'Jogo' : 'Jogos',
+        label: 'Jogos do Clã',
         metric: `${formatInt(dt.clan_games_points_delta)} pts`,
       });
     }
@@ -193,7 +193,7 @@ export function OverviewTab({
           <div className={`events-kpi-grid ${hasClanGames ? 'is-four' : 'is-three'}`}>
             {eventItems.map((item) => (
               <div key={item.key} className="events-kpi-item">
-                <span className="events-kpi-title">
+                <span className="events-kpi-title" title={`${formatInt(item.count)} ${item.label}`}>
                   <strong className="mono">{formatInt(item.count)}</strong> {item.label}
                 </span>
                 <span className="events-kpi-metric mono">{item.metric}</span>

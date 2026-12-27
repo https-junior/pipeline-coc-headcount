@@ -69,7 +69,7 @@ export function HealthFormulaModal({ open, config, latestWeekMeta, onClose }: He
       formula: '70% aproveitamento de ataques + 30% estrelas (sobre 3 × possíveis)',
     },
     {
-      name: 'Liga (CWL)',
+      name: 'CWL (Liga)',
       weight: config.peso_liga,
       when: 'Quando há ataques possíveis na CWL',
       formula: '70% aproveitamento de ataques + 30% estrelas (sobre 3 × possíveis)',

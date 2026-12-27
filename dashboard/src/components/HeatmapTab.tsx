@@ -34,24 +34,24 @@ interface HeatCellStyle {
 
 const HEAT_TIER_STYLES: Record<ScoreTier, HeatCellStyle> = {
   high: {
-    background: 'rgba(46, 196, 134, 0.24)',
-    borderColor: 'rgba(46, 196, 134, 0.52)',
-    color: '#9cf0ca',
+    background: 'var(--score-high-bg)',
+    borderColor: 'var(--score-high-border)',
+    color: 'var(--score-high-text)',
   },
   good: {
-    background: 'rgba(88, 166, 255, 0.20)',
-    borderColor: 'rgba(88, 166, 255, 0.50)',
-    color: '#a8d1ff',
+    background: 'var(--score-good-bg)',
+    borderColor: 'var(--score-good-border)',
+    color: 'var(--score-good-text)',
   },
   mid: {
-    background: 'rgba(224, 118, 34, 0.24)',
-    borderColor: 'rgba(224, 118, 34, 0.54)',
-    color: '#ffb97d',
+    background: 'var(--score-mid-bg)',
+    borderColor: 'var(--score-mid-border)',
+    color: 'var(--score-mid-text)',
   },
   low: {
-    background: 'rgba(229, 83, 91, 0.20)',
-    borderColor: 'rgba(229, 83, 91, 0.48)',
-    color: '#f7a1a6',
+    background: 'var(--score-low-bg)',
+    borderColor: 'var(--score-low-border)',
+    color: 'var(--score-low-text)',
   },
 };
 

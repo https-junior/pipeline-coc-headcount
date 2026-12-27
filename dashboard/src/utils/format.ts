@@ -145,9 +145,17 @@ export function getScoreTier(score: number): ScoreTier {
 export function getScoreColor(score: number): string {
   const tier = getScoreTier(score);
   if (tier === 'high') return 'var(--emerald)';
-  if (tier === 'good') return 'var(--gold)';
+  if (tier === 'good') return 'var(--steel)';
   if (tier === 'mid') return 'var(--amber)';
   return 'var(--crimson)';
+}
+
+export function getScoreTone(score: number): 'emerald' | 'steel' | 'amber' | 'crimson' {
+  const tier = getScoreTier(score);
+  if (tier === 'high') return 'emerald';
+  if (tier === 'good') return 'steel';
+  if (tier === 'mid') return 'amber';
+  return 'crimson';
 }
 
 export function getWarPreferenceMeta(pref: string): { label: string; tone: 'in' | 'out' | 'none' } {

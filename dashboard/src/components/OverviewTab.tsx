@@ -8,6 +8,7 @@ import {
   formatRoleShort,
   formatWeekLabel,
   getScoreTier,
+  getScoreTone,
 } from '../utils/format';
 import { PodiumBadge, TownHallBadge } from './CocIcons';
 import { HeadcountTurnoverChart } from './HeadcountTurnoverChart';
@@ -128,15 +129,7 @@ export function OverviewTab({
           label={isFilteredFromDefault ? 'Health Score Médio (Filtro)' : 'Health Score Médio'}
           value={formatDecimal(displayedHealth)}
           unit="/ 100"
-          tone={
-            displayedHealth >= 75
-              ? 'emerald'
-              : displayedHealth >= 50
-                ? 'gold'
-                : displayedHealth >= 25
-                  ? 'amber'
-                  : 'crimson'
-          }
+          tone={getScoreTone(displayedHealth)}
           sub={
             isFilteredFromDefault
               ? `Média geral dos membros no clã: ${formatDecimal(summary.avg_health_score_active)}`

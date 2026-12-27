@@ -1626,6 +1626,7 @@ a:hover {
   min-width: 52px;
   padding: 3px 8px;
   border-radius: var(--radius-xs);
+  border: 1px solid transparent;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
@@ -1634,23 +1635,27 @@ a:hover {
 }
 
 .score-high {
-  color: var(--emerald);
-  background: var(--emerald-soft);
+  color: var(--score-high-text);
+  background: var(--score-high-bg);
+  border-color: var(--score-high-border);
 }
 
 .score-good {
-  color: var(--gold-bright);
-  background: var(--gold-soft);
+  color: var(--score-good-text);
+  background: var(--score-good-bg);
+  border-color: var(--score-good-border);
 }
 
 .score-mid {
-  color: #f0a457;
-  background: var(--amber-soft);
+  color: var(--score-mid-text);
+  background: var(--score-mid-bg);
+  border-color: var(--score-mid-border);
 }
 
 .score-low {
-  color: #f27c82;
-  background: var(--crimson-soft);
+  color: var(--score-low-text);
+  background: var(--score-low-bg);
+  border-color: var(--score-low-border);
 }
 
 /* Partial / In-progress banner */

@@ -111,7 +111,7 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
             const strokeColor = isExcellent
               ? 'rgba(46, 196, 134, 0.24)'
               : isGood
-                ? 'rgba(229, 181, 79, 0.24)'
+                ? 'rgba(88, 166, 255, 0.24)'
                 : t === 0
                   ? 'rgba(255,255,255,0.08)'
                   : 'rgba(255,255,255,0.06)';
@@ -152,7 +152,7 @@ export function WeeklyHealthChart({ weeks, hidePartialWeeks }: WeeklyHealthChart
                     x={WIDTH - PAD_RIGHT + 6}
                     y={y + 3}
                     textAnchor="start"
-                    fill="rgba(229, 181, 79, 0.72)"
+                    fill="rgba(88, 166, 255, 0.78)"
                     fontSize="9"
                   >
                     Bom

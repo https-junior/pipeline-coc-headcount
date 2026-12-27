@@ -28,6 +28,20 @@
   --steel: #58a6ff;
   --steel-soft: rgba(88, 166, 255, 0.14);
 
+  /* Health Score tiers (padrão do Histórico Semanal) */
+  --score-high-bg: rgba(46, 196, 134, 0.24);
+  --score-high-border: rgba(46, 196, 134, 0.52);
+  --score-high-text: #9cf0ca;
+  --score-good-bg: rgba(88, 166, 255, 0.20);
+  --score-good-border: rgba(88, 166, 255, 0.50);
+  --score-good-text: #a8d1ff;
+  --score-mid-bg: rgba(224, 118, 34, 0.24);
+  --score-mid-border: rgba(224, 118, 34, 0.54);
+  --score-mid-text: #ffb97d;
+  --score-low-bg: rgba(229, 83, 91, 0.20);
+  --score-low-border: rgba(229, 83, 91, 0.48);
+  --score-low-text: #f7a1a6;
+
   /* Text hierarchy */
   --text-primary: #f3f5f8;
   --text-secondary: #a4b0c3;

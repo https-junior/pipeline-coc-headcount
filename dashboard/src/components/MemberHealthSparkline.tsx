@@ -6,6 +6,7 @@ import {
   formatShortDateBR,
   formatWeekLabel,
   formatWeekShort,
+  getScoreColor,
 } from '../utils/format';
 
 interface MemberHealthSparklineProps {
@@ -108,7 +109,11 @@ export function MemberHealthSparkline({ history, weekMetas }: MemberHealthSparkl
           )}
         </span>
         <span className="mono">
-          Health Score <strong className="text-gold">{formatDecimal(active.health_score)}</strong> • Doa{' '}
+          Health Score{' '}
+          <strong style={{ color: getScoreColor(active.health_score) }}>
+            {formatDecimal(active.health_score)}
+          </strong>{' '}
+          • Doa{' '}
           <strong>
             {formatInt(active.donations)}/{formatInt(active.donation_goal_week)}
           </strong> • Guerra{' '}

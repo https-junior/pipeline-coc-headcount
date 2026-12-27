@@ -11,6 +11,7 @@ import {
   formatRoleShort,
   formatShortDateBR,
   formatWeekLabel,
+  getScoreColor,
   getScoreTier,
 } from '../utils/format';
 import { CapitalGoldIcon, WarStarIcon } from './CocIcons';
@@ -258,7 +259,10 @@ export function WeeklyTab({
               </strong>
             </span>
             <span>
-              Health Score médio: <strong className="text-gold">{formatDecimal(stats.avgScore)}</strong>
+              Health Score médio:{' '}
+              <strong style={{ color: getScoreColor(stats.avgScore) }}>
+                {formatDecimal(stats.avgScore)}
+              </strong>
             </span>
             <span>
               Doações: <strong>{formatInt(stats.totalDon)}</strong>

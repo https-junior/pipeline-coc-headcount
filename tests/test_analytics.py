@@ -172,6 +172,86 @@ def test_capital_sexta_madrugada_pre_reset_nao_cria_raid_falsa():
     assert cap_ev["OURO_CAPITAL"].tolist() == [12000, 13000]
 
 
+def test_capital_membro_novo_segunda_pos_encerramento_nao_penalizado():
+    # Raid Sex 2026-12-18..Seg 2026-12-21 (encerra 04:00 BRT):
+    # - #AAA ataca tarde no domingo (só aparece na coleta de Seg 21 com estado 'ended') -> contabilizado em W51
+    # - #BBB esteve presente no Dom 20 ('ongoing') e não atacou -> elegível (6 possíveis, 0 ataques) em W51
+    # - #NEW entra na Seg 21 à tarde (já com estado 'ended') -> NÃO deve aparecer em W51 nem ser penalizado
+    dados = pd.DataFrame(
+        [
+            _dados_row(tag="#AAA", ca=0, cg=0, data_coleta="2026-12-20 14:17:00"),
+            _dados_row(tag="#BBB", ca=0, cg=0, data_coleta="2026-12-20 14:17:00"),
+            _dados_row(tag="#AAA", ca=6, cg=14000, data_coleta="2026-12-21 14:17:00"),
+            _dados_row(tag="#BBB", ca=0, cg=0, data_coleta="2026-12-21 14:17:00"),
+            _dados_row(tag="#NEW", ca=0, cg=0, data_coleta="2026-12-21 14:17:00"),
+        ],
+        columns=DADOS_COLUMNS,
+    )
+    snaps = pd.DataFrame(
+        [
+            _snap_row(
+                data_coleta="2026-12-20 14:17:00",
+                data_tratada="2026-12-20",
+                tag="#AAA",
+                capital_start_time="20261218T070000.000Z",
+                capital_estado="ongoing",
+                capital_limite=6,
+            ),
+            _snap_row(
+                data_coleta="2026-12-20 14:17:00",
+                data_tratada="2026-12-20",
+                tag="#BBB",
+                capital_start_time="20261218T070000.000Z",
+                capital_estado="ongoing",
+                capital_limite=0,
+            ),
+            _snap_row(
+                data_coleta="2026-12-21 14:17:00",
+                data_tratada="2026-12-21",
+                tag="#AAA",
+                capital_start_time="20261218T070000.000Z",
+                capital_estado="ended",
+                capital_limite=6,
+            ),
+            _snap_row(
+                data_coleta="2026-12-21 14:17:00",
+                data_tratada="2026-12-21",
+                tag="#BBB",
+                capital_start_time="20261218T070000.000Z",
+                capital_estado="ended",
+                capital_limite=0,
+            ),
+            _snap_row(
+                data_coleta="2026-12-21 14:17:00",
+                data_tratada="2026-12-21",
+                tag="#NEW",
+                capital_start_time="20261218T070000.000Z",
+                capital_estado="ended",
+                capital_limite=0,
+            ),
+        ],
+        columns=SNAPSHOTS_ENRIQUECIDOS_COLUMNS,
+    )
+
+    res = modelar_dados_analiticos(dados, snaps)
+    w51 = res.fato_semanal[res.fato_semanal["SEMANA_ISO"] == "2026-W51"].set_index("TAG")
+    w52 = res.fato_semanal[res.fato_semanal["SEMANA_ISO"] == "2026-W52"].set_index("TAG")
+
+    # #AAA teve os ataques tardios de domingo contabilizados em W51
+    assert int(w51.loc["#AAA", "ATAQUES_CAPITAL"]) == 6
+    assert int(w51.loc["#AAA", "CAPITAL_ATAQUES_POSSIVEIS"]) == 6
+    assert int(w51.loc["#AAA", "OURO_CAPITAL"]) == 14000
+
+    # #BBB esteve no domingo com raid 'ongoing' e não atacou -> elegível com 0/6 em W51
+    assert int(w51.loc["#BBB", "ATAQUES_CAPITAL"]) == 0
+    assert int(w51.loc["#BBB", "CAPITAL_ATAQUES_POSSIVEIS"]) == 6
+
+    # #NEW entrou na segunda com raid já 'ended' -> não aparece em W51 e tem 0 possíveis em W52
+    assert "#NEW" not in w51.index
+    assert int(w52.loc["#NEW", "CAPITAL_ATAQUES_POSSIVEIS"]) == 0
+    assert pd.isna(w52.loc["#NEW", "APROVEITAMENTO_CAPITAL_PCT"])
+
+
 def test_cwl_deduplicacao_12_dias_atravessando_duas_semanas():
     # 2026-11-04..08 (W45: chega a 5 ataques), 09..10 (W46: chega a 7 ataques), 11..15 (W46 repetido)
     rows = []

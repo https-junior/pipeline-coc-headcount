@@ -801,6 +801,7 @@ def _reconstruir_capital(
         day_records = records_by_date[d]
         day_snaps = snaps_by_date.get(d, {})
         cap_start_time = _primeiro_campo_snapshot_dia(day_snaps, "capital_start_time")
+        cap_estado = _primeiro_campo_snapshot_dia(day_snaps, "capital_estado").lower()
 
         drop_reset = False
         if prev_d is not None:
@@ -852,7 +853,7 @@ def _reconstruir_capital(
         elif origem == "OFICIAL":
             ev["origem"] = "OFICIAL"
 
-        in_raid_window = raid_dt <= dt <= raid_end_dt
+        in_raid_window = raid_dt <= dt <= raid_end_dt and cap_estado != "ended"
         for tag, rec in day_records.items():
             if in_raid_window:
                 ev["window_members"].add(tag)

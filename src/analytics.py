@@ -26,6 +26,7 @@ _BR_DATE_RE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})")
 _COC_TS_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(?:\.\d+)?Z$")
 
 _HEALTH_SCORE_RECENCY_WEIGHTS = (0.40, 0.30, 0.20, 0.10)
+_CWL_LIMITE_ATAQUES_BACKFILL = 7
 
 
 @dataclass
@@ -625,7 +626,8 @@ def _reconstruir_cwl(
             if la > 0:
                 new_active[tag] = (la, ls)
 
-            poss_acum = max(rec["liga_dias_escalado"], la) if rec["has_snap"] else la
+            dias_escalado = rec["liga_dias_escalado"] if rec["has_snap"] else 0
+            poss_acum = max(dias_escalado, la) if rec["has_snap"] else la
 
             st = ev["players"].get(tag)
             if st is None:
@@ -636,6 +638,7 @@ def _reconstruir_cwl(
                     "max_ls": ls,
                     "max_ld": ld,
                     "max_poss": poss_acum,
+                    "max_escalado": dias_escalado,
                 }
             else:
                 st["nome"] = rec["nome"] or st["nome"]
@@ -647,6 +650,7 @@ def _reconstruir_cwl(
                 st["max_ls"] = max(st["max_ls"], ls)
                 st["max_ld"] = max(st["max_ld"], ld)
                 st["max_poss"] = max(st["max_poss"], poss_acum)
+                st["max_escalado"] = max(st["max_escalado"], dias_escalado)
 
             if d_atk > 0 or d_str > 0 or d_des > 0:
                 any_change = True
@@ -700,6 +704,9 @@ def _reconstruir_cwl(
                             cur_st["max_ls"] = max(cur_st["max_ls"], st["max_ls"])
                             cur_st["max_ld"] = max(cur_st["max_ld"], st["max_ld"])
                             cur_st["max_poss"] = max(cur_st["max_poss"], st["max_poss"])
+                            cur_st["max_escalado"] = max(
+                                cur_st["max_escalado"], st["max_escalado"]
+                            )
                     destino["last_active_stats"].update(antigo["last_active_stats"])
                 else:
                     events[official_eid] = antigo
@@ -754,8 +761,16 @@ def _reconstruir_cwl(
             ataques = st["max_la"]
             estrelas = st["max_ls"]
             destruicao = st["max_ld"]
-            limite = max(st["max_poss"], ataques)
+            limite = (
+                max(st["max_escalado"], ataques)
+                if st["max_escalado"] > 0
+                else max(_CWL_LIMITE_ATAQUES_BACKFILL, ataques)
+            )
             aproveitamento = _calcular_pct(ataques, limite)
+
+            faltante_poss = max(0, limite - st["max_poss"])
+            if faltante_poss > 0:
+                weekly_cwl[(semana_iso, tag)]["possiveis"] += faltante_poss
 
             event_rows.append(
                 {

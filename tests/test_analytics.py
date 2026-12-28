@@ -290,6 +290,62 @@ def test_cwl_deduplicacao_12_dias_atravessando_duas_semanas():
     assert int(res.fato_semanal["ESTRELAS_LIGA"].sum()) == int(cwl_ev["ESTRELAS"].sum())
 
 
+def test_cwl_aproveitamento_backfill_usa_limite_7_e_oficial_usa_dias_escalado():
+    # 1) Backfill sem snapshots: #AAA faz 7 ataques (100%) e #BBB faz 5 ataques (5/7 = 71.4%)
+    dados_bf = pd.DataFrame(
+        [
+            _dados_row(tag="#AAA", la=5, ls=14, ld=480, data_coleta="2026-11-08 05:00:00"),
+            _dados_row(tag="#BBB", la=3, ls=8, ld=270, data_coleta="2026-11-08 05:00:00"),
+            _dados_row(tag="#AAA", la=7, ls=20, ld=680, data_coleta="2026-11-10 05:00:00"),
+            _dados_row(tag="#BBB", la=5, ls=13, ld=450, data_coleta="2026-11-10 05:00:00"),
+        ],
+        columns=DADOS_COLUMNS,
+    )
+    res_bf = modelar_dados_analiticos(dados_bf)
+    cwl_bf = res_bf.fato_eventos[res_bf.fato_eventos["TIPO_EVENTO"] == "LIGA"].set_index("TAG")
+
+    assert int(cwl_bf.loc["#AAA", "LIMITE_ATAQUES"]) == 7
+    assert float(cwl_bf.loc["#AAA", "APROVEITAMENTO_PCT"]) == pytest.approx(100.0)
+    assert int(cwl_bf.loc["#BBB", "LIMITE_ATAQUES"]) == 7
+    assert float(cwl_bf.loc["#BBB", "APROVEITAMENTO_PCT"]) == pytest.approx(71.4)
+    assert int(res_bf.fato_semanal["LIGA_ATAQUES_POSSIVEIS"].sum()) == int(cwl_bf["LIMITE_ATAQUES"].sum())
+
+    # 2) Oficial com snapshot: #AAA escalado 4 dias e faz 4 ataques (100%); #BBB escalado 7 e faz 5 (71.4%)
+    dados_of = pd.DataFrame(
+        [
+            _dados_row(tag="#AAA", la=4, ls=12, ld=400, data_coleta="2026-12-10 05:00:00"),
+            _dados_row(tag="#BBB", la=5, ls=13, ld=450, data_coleta="2026-12-10 05:00:00"),
+        ],
+        columns=DADOS_COLUMNS,
+    )
+    snaps_of = pd.DataFrame(
+        [
+            _snap_row(
+                data_coleta="2026-12-10 05:00:00",
+                data_tratada="2026-12-10",
+                tag="#AAA",
+                liga_temporada="2026-12",
+                liga_dias_escalado=4,
+            ),
+            _snap_row(
+                data_coleta="2026-12-10 05:00:00",
+                data_tratada="2026-12-10",
+                tag="#BBB",
+                liga_temporada="2026-12",
+                liga_dias_escalado=7,
+            ),
+        ],
+        columns=SNAPSHOTS_ENRIQUECIDOS_COLUMNS,
+    )
+    res_of = modelar_dados_analiticos(dados_of, snaps_of)
+    cwl_of = res_of.fato_eventos[res_of.fato_eventos["TIPO_EVENTO"] == "LIGA"].set_index("TAG")
+
+    assert int(cwl_of.loc["#AAA", "LIMITE_ATAQUES"]) == 4
+    assert float(cwl_of.loc["#AAA", "APROVEITAMENTO_PCT"]) == pytest.approx(100.0)
+    assert int(cwl_of.loc["#BBB", "LIMITE_ATAQUES"]) == 7
+    assert float(cwl_of.loc["#BBB", "APROVEITAMENTO_PCT"]) == pytest.approx(71.4)
+
+
 def test_guerra_preparation_ignorada_e_inwar_warended_deduplicada():
     # Dia 15: preparation com ESCALADO_GUERRA=1 e 0 ataques -> NÃO gera evento nem penaliza!
     # Dia 16: inWar (mesmo endTime) com #AAA=1 atk, #BBB=0 atk -> penaliza #BBB

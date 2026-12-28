@@ -315,6 +315,7 @@ export function WeeklyTab({
               <table className="data-table" id="weekly-table">
                 <thead>
                   <tr>
+                    <th className="rank-col" aria-label="Posição">#</th>
                     <th aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                       <button
                         type="button"
@@ -383,7 +384,7 @@ export function WeeklyTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedRows.map((r) => {
+                  {sortedRows.map((r, idx) => {
                     const member = memberByTag.get(r.tag);
                     const displayName = member?.name ?? r.name;
                     const displayRole = member?.role ?? r.role;
@@ -393,6 +394,9 @@ export function WeeklyTab({
                         className="clickable"
                         onClick={() => onSelectMember(r.tag)}
                       >
+                        <td className="rank-col">
+                          <span className="table-rank-num">{idx + 1}</span>
+                        </td>
                         <td>
                           <button
                             type="button"
@@ -443,7 +447,7 @@ export function WeeklyTab({
             </div>
 
             <div className="mobile-only" id="weekly-mobile-cards">
-              {sortedRows.map((r) => {
+              {sortedRows.map((r, idx) => {
                 const member = memberByTag.get(r.tag);
                 const displayName = member?.name ?? r.name;
                 const displayRole = member?.role ?? r.role;
@@ -455,10 +459,15 @@ export function WeeklyTab({
                     onClick={() => onSelectMember(r.tag)}
                   >
                     <div className="mobile-card-head">
-                      <div>
-                        <div className="rank-name">{displayName}</div>
-                        <div className="rank-meta">
-                          {formatRoleShort(displayRole)} • <span className="mono">{r.days_present}d</span> na semana
+                      <div className="mobile-card-identity">
+                        <span className="table-rank-slot">
+                          <span className="table-rank-num">{idx + 1}</span>
+                        </span>
+                        <div className="mobile-card-title-wrap">
+                          <div className="rank-name">{displayName}</div>
+                          <div className="rank-meta">
+                            {formatRoleShort(displayRole)} • <span className="mono">{r.days_present}d</span> na semana
+                          </div>
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

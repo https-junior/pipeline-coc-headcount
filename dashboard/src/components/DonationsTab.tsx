@@ -300,8 +300,9 @@ export function DonationsTab({
             <table className="data-table" id="donations-table">
               <thead>
                 <tr>
+                  <th className="rank-col sticky-col sticky-rank-col" aria-label="Posição">#</th>
                   <th
-                    className="sticky-col"
+                    className="sticky-col sticky-member-col"
                     aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                   >
                     <button
@@ -370,7 +371,16 @@ export function DonationsTab({
                       className={`clickable${podiumRank === 1 ? ' is-podium-1' : ''}`}
                       onClick={() => onSelectMember(row.tag)}
                     >
-                      <td className="sticky-col">
+                      <td className="rank-col sticky-col sticky-rank-col">
+                        <span className="table-rank-slot">
+                          {podiumRank ? (
+                            <PodiumBadge rank={podiumRank} size="sm" />
+                          ) : (
+                            <span className="table-rank-num">{idx + 1}</span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="sticky-col sticky-member-col">
                         <button
                           type="button"
                           className="member-cell-btn"
@@ -379,15 +389,6 @@ export function DonationsTab({
                             onSelectMember(row.tag);
                           }}
                         >
-                          {showPodium && (
-                            <span className="table-rank-slot">
-                              {podiumRank ? (
-                                <PodiumBadge rank={podiumRank} size="sm" />
-                              ) : (
-                                <span className="table-rank-num">{idx + 1}</span>
-                              )}
-                            </span>
-                          )}
                           <span className="member-cell-info">
                             <span className="member-name-text">{row.name}</span>
                             <span className="member-sub-meta">
@@ -437,7 +438,8 @@ export function DonationsTab({
               </tbody>
               <tfoot id="donations-table-footer">
                 <tr>
-                  <td className="sticky-col">
+                  <td className="rank-col sticky-col sticky-rank-col" aria-hidden="true" />
+                  <td className="sticky-col sticky-member-col">
                     Total ({scoped.totals.totalMembers} {scoped.totals.totalMembers === 1 ? 'membro' : 'membros'})
                   </td>
                   {isAllSeasons && (
@@ -511,15 +513,13 @@ export function DonationsTab({
                 >
                   <div className="mobile-card-head">
                     <div className="mobile-card-identity">
-                      {showPodium && (
-                        <span className="table-rank-slot">
-                          {podiumRank ? (
-                            <PodiumBadge rank={podiumRank} size="sm" />
-                          ) : (
-                            <span className="table-rank-num">{idx + 1}</span>
-                          )}
-                        </span>
-                      )}
+                      <span className="table-rank-slot">
+                        {podiumRank ? (
+                          <PodiumBadge rank={podiumRank} size="sm" />
+                        ) : (
+                          <span className="table-rank-num">{idx + 1}</span>
+                        )}
+                      </span>
                       <div className="mobile-card-title-wrap">
                         <div className="rank-name">{row.name}</div>
                         <div className="rank-meta">

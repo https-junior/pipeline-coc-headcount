@@ -1830,7 +1830,7 @@ a:hover {
 }
 
 @media (max-width: 1079px) {
-  .table-scroll.sticky-table-wrap .data-table thead th.sticky-col {
+  .table-scroll.sticky-table-wrap .data-table thead th.sticky-col:not(.sticky-rank-col) {
     border-right: 1px solid var(--border-subtle);
     box-shadow: 4px 0 12px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.28);
   }
@@ -2003,6 +2003,17 @@ a:hover {
   display: contents;
 }
 
+.data-table thead th.rank-col,
+.data-table tbody td.rank-col,
+.data-table tfoot td.rank-col {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  padding-left: 8px;
+  padding-right: 8px;
+  text-align: center;
+}
+
 .data-table thead th.sticky-col {
   position: sticky;
   left: 0;
@@ -2036,15 +2047,20 @@ a:hover {
   background: var(--bg-sunken);
 }
 
+.data-table th.sticky-member-col,
+.data-table td.sticky-member-col {
+  left: 44px;
+}
+
 @media (max-width: 1079px) {
-  .data-table th.sticky-col,
-  .data-table td.sticky-col {
+  .data-table th.sticky-col:not(.sticky-rank-col),
+  .data-table td.sticky-col:not(.sticky-rank-col) {
     border-right: 1px solid var(--border-subtle);
     box-shadow: 4px 0 12px rgba(0, 0, 0, 0.35);
   }
 
-  .data-table tbody tr.is-podium-1 td.sticky-col {
-    box-shadow: inset 2px 0 0 rgba(229, 181, 79, 0.65), 4px 0 12px rgba(0, 0, 0, 0.35);
+  .data-table tbody tr.is-podium-1 td.sticky-col:not(.sticky-rank-col) {
+    box-shadow: 4px 0 12px rgba(0, 0, 0, 0.35);
   }
 }
 
@@ -2057,8 +2073,8 @@ a:hover {
     min-width: 0;
   }
 
-  .data-table th.sticky-col,
-  .data-table td.sticky-col {
+  .data-table th.sticky-col:not(.sticky-rank-col),
+  .data-table td.sticky-col:not(.sticky-rank-col) {
     min-width: 144px;
     max-width: 172px;
     padding-left: 10px;
@@ -2383,6 +2399,23 @@ a:hover {
 
 .heatmap-table tbody tr:hover td.sticky-col {
   background: #1a2232;
+}
+
+.heatmap-table thead th.sticky-rank-col,
+.heatmap-table tbody td.sticky-rank-col {
+  left: 0;
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+  padding-left: 6px;
+  padding-right: 6px;
+  text-align: center;
+  box-shadow: none;
+}
+
+.heatmap-table thead th.sticky-member-col,
+.heatmap-table tbody td.sticky-member-col {
+  left: 42px;
 }
 
 .heatmap-week-sub {
@@ -3497,16 +3530,28 @@ a:hover {
     font-size: 0.71rem;
   }
 
-  /* Compact Heatmap matrix so 4 full week columns fit in 390px */
-  .heatmap-table thead th.sticky-col,
-  .heatmap-table tbody td.sticky-col {
-    width: 124px;
-    min-width: 124px;
-    max-width: 124px;
-    padding: 6px 10px;
+  /* Compact Heatmap matrix so rank, member and week columns fit cleanly */
+  .heatmap-table thead th.sticky-rank-col,
+  .heatmap-table tbody td.sticky-rank-col {
+    left: 0;
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    padding: 6px 4px;
+    text-align: center;
+    box-shadow: none;
   }
 
-  .heatmap-table tbody td.sticky-col .member-cell-btn {
+  .heatmap-table thead th.sticky-member-col,
+  .heatmap-table tbody td.sticky-member-col {
+    left: 34px;
+    width: 116px;
+    min-width: 116px;
+    max-width: 116px;
+    padding: 6px 8px;
+  }
+
+  .heatmap-table tbody td.sticky-member-col .member-cell-btn {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -3515,9 +3560,9 @@ a:hover {
     min-width: 0;
   }
 
-  .heatmap-table tbody td.sticky-col .member-name-text {
+  .heatmap-table tbody td.sticky-member-col .member-name-text {
     display: block;
-    max-width: 104px;
+    max-width: 100px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3525,7 +3570,7 @@ a:hover {
     line-height: 1.25;
   }
 
-  .heatmap-table tbody td.sticky-col .member-sub-meta {
+  .heatmap-table tbody td.sticky-member-col .member-sub-meta {
     font-size: 0.69rem;
     line-height: 1.2;
   }

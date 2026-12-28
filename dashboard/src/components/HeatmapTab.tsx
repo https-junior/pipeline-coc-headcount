@@ -23,6 +23,7 @@ type ColorMode = 'score' | 'status';
 type MemberSort = 'score' | 'name' | 'streak' | 'active_weeks';
 
 const DESKTOP_HEATMAP_QUERY = '(min-width: 1080px)';
+const RANK_COL_WIDTH = 42;
 const MEMBER_COL_WIDTH = 220;
 const WEEK_COL_WIDTH = 58;
 
@@ -164,7 +165,7 @@ export function HeatmapTab({
     });
   }, [filteredMembers, memberSort, visibleWeeks, cellIndex]);
 
-  const requiredWidth = MEMBER_COL_WIDTH + visibleWeeks.length * WEEK_COL_WIDTH;
+  const requiredWidth = RANK_COL_WIDTH + MEMBER_COL_WIDTH + visibleWeeks.length * WEEK_COL_WIDTH;
   const useSyncedOverflowHeader =
     isDesktop && containerWidth > 0 && requiredWidth > containerWidth + 1;
 
@@ -191,7 +192,10 @@ export function HeatmapTab({
   function renderWeekHeaders() {
     return (
       <tr>
-        <th className="sticky-col">Membro</th>
+        <th className="sticky-col sticky-rank-col" aria-label="Posição">
+          #
+        </th>
+        <th className="sticky-col sticky-member-col">Membro</th>
         {visibleWeeks.map((w) => (
           <th
             key={w.weekIso}
@@ -211,6 +215,7 @@ export function HeatmapTab({
   function renderColGroup() {
     return (
       <colgroup>
+        <col style={{ width: RANK_COL_WIDTH }} />
         <col style={{ width: MEMBER_COL_WIDTH }} />
         {visibleWeeks.map((w) => (
           <col key={w.weekIso} style={{ width: WEEK_COL_WIDTH }} />
@@ -447,9 +452,12 @@ export function HeatmapTab({
                   {renderWeekHeaders()}
                 </thead>
                 <tbody>
-                  {sortedMembers.map((m) => (
+                  {sortedMembers.map((m, idx) => (
                     <tr key={m.tag}>
-                      <td className="sticky-col">
+                      <td className="sticky-col sticky-rank-col">
+                        <span className="table-rank-num">{idx + 1}</span>
+                      </td>
+                      <td className="sticky-col sticky-member-col">
                         <button
                           type="button"
                           className="member-cell-btn"
